@@ -65,7 +65,7 @@ function drawProgList(){
             <div style="font-weight:800;font-size:13.5px;color:#ffffff">✨ برنامه بهبود کیفیت</div>
             <div style="font-size:11px;color:#94a3b8;margin-top:2px">پروژه‌های ارتقای کیفیت، ایمنی و اثربخشی</div>
           </div>
-          <span class="bdg ${f.type==='بهبود'?'b1':'b2'}" style="${f.type==='بهبود'?'background:#d97706;color:#fff':'background:rgba(255,255,255,0.08);color:#cbd5e1'}">${fa(PRG.list.filter(x=>x.program_type==='بهبود'||x.program_type==='بهبود کیفیت').length)}</span>
+          <span class="bdg ${f.type==='بهبود'?'b1':'b2'}" style="${f.type==='بهبود'?'background:#d97706;color:#fff':'background:rgba(255,255,255,0.08);color:#cbd5e1'}">${fa(PRG.list.filter(x=>x.program_type!=='استراتژیک'&&x.program_type!=='عملیاتی').length)}</span>
         </div>
 
         <div style="min-width:90px;background:${!f.type?'linear-gradient(135deg, #0284c7, #38bdf8)':'rgba(18, 32, 50, 0.8)'};color:#ffffff;border:1.5px solid ${!f.type?'#38bdf8':'rgba(255, 255, 255, 0.12)'};border-radius:14px;padding:12px 16px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12.5px;box-shadow:${!f.type?'0 0 16px rgba(56,189,248,0.35)':'0 4px 14px rgba(0,0,0,0.3)'};transition:all .2s ease"

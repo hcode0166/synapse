@@ -327,6 +327,10 @@ router.get('/accreditation/measures/:code/artifacts', authRequired, hospitalScop
       liveSignals = safetySignals.getLiveSignalsForMeasure(req.hospitalId, sec.code);
     } catch (e) { liveSignals = []; }
 
+    const roleRow = sec.responsible_role
+      ? query('SELECT title_fa FROM roles WHERE code = ? AND (hospital_id = ? OR hospital_id IS NULL) LIMIT 1', [sec.responsible_role, req.hospitalId]).rows[0]
+      : null;
+
     res.json({
       measure: {
         id: sec.id,
@@ -336,7 +340,11 @@ router.get('/accreditation/measures/:code/artifacts', authRequired, hospitalScop
         measure_level: sec.measure_level,
         page: sec.page,
         patient_safety_flag: sec.patient_safety_flag,
-        level_type: sec.level_type
+        level_type: sec.level_type,
+        responsible_role: sec.responsible_role || null,
+        responsible_role_fa: (roleRow && roleRow.title_fa) || null,
+        standard_title: (parent && (parent.title || parent.statement)) || null,
+        axis_title: (gparent && (gparent.title || gparent.statement)) || (parent && (parent.title || parent.statement)) || null,
       },
       counts: {
         total: policies.length + procedures.length + checklists.length + flowcharts.length + evidence.length + submissions.length + evaluations.length,

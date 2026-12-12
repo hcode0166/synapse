@@ -686,29 +686,30 @@
 <script>
   // بازگشت هوشمند به همان کارت و صفحه‌ای که کاربر از آن وارد میزکار شده است
   function getAccReturnUrl() {
+    const withB = (u) => (typeof window.__synUrl === 'function' ? window.__synUrl(u) : u);
     const params = new URLSearchParams(window.location.search);
     const returnUrl = params.get('returnUrl') || params.get('from');
-    if (returnUrl) return returnUrl;
+    if (returnUrl) return withB(returnUrl);
 
     const code = params.get('code') || '';
     if (code.startsWith('الف-')) {
       const parts = code.split('-');
       const axis = parts[0] + '-' + (parts[1] || '6');
-      return '/#acc/management/axis/' + encodeURIComponent(axis);
+      return withB('/#acc/management/axis/' + encodeURIComponent(axis));
     } else if (code.startsWith('ب-')) {
       const parts = code.split('-');
       const axis = parts[0] + '-' + (parts[1] || '1');
-      return '/#acc/care/axis/' + encodeURIComponent(axis);
+      return withB('/#acc/care/axis/' + encodeURIComponent(axis));
     } else if (code.startsWith('ج-')) {
       const parts = code.split('-');
       const axis = parts[0] + '-' + (parts[1] || '1');
-      return '/#acc/support/axis/' + encodeURIComponent(axis);
+      return withB('/#acc/support/axis/' + encodeURIComponent(axis));
     }
 
     if (document.referrer && document.referrer.includes('/#')) {
       return document.referrer;
     }
-    return '/#acc';
+    return withB('/#acc');
   }
 
   window.navigateToAccTree = function() {
@@ -766,18 +767,30 @@
     window.location.href = '/synapse/#acc';
   };
 
-  // واکشی مشخصات کاربر و بیمارستان
+  // واکشی مشخصات کاربر و بیمارستان از نشست معتبر
+  function applyShellUser(u) {
+    if (!u) return;
+    const un = document.getElementById('userDisplayName');
+    const ur = document.getElementById('userRoleTitle');
+    const av = document.getElementById('userAvatar');
+    const hosp = document.getElementById('hospName');
+    if (un && u.full_name) un.textContent = u.full_name;
+    if (ur && u.role_title) ur.textContent = u.role_title;
+    if (av && u.full_name) av.textContent = u.full_name.replace(/^(دکتر|خانم\/آقای|خانم|آقای|مهندس)\s+/, '').charAt(0);
+    if (hosp && u.hospital_name) hosp.textContent = u.hospital_name;
+  }
   (function initAppShell() {
-    fetch('/api/auth/me').then(r => r.ok ? r.json() : null).then(u => {
-      if (!u) return;
-      const un = document.getElementById('userDisplayName');
-      const ur = document.getElementById('userRoleTitle');
-      const av = document.getElementById('userAvatar');
-      const hosp = document.getElementById('hospName');
-      if (un && u.full_name) un.textContent = u.full_name;
-      if (ur && u.role_title) ur.textContent = u.role_title;
-      if (av && u.full_name) av.textContent = u.full_name.replace(/^(دکتر|خانم|آقای|مهندس)\s+/, '').charAt(0);
-      if (hosp && u.hospital_name) hosp.textContent = u.hospital_name;
+    fetch('/api/auth/session', { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(data => {
+      const u = data && data.authenticated ? data.user : null;
+      if (u) {
+        window.CURRENT_AUTH_USER = u;
+        applyShellUser(u);
+      } else {
+        const un = document.getElementById('userDisplayName');
+        const ur = document.getElementById('userRoleTitle');
+        if (un) un.textContent = 'مهمان (بدون نشست)';
+        if (ur) ur.textContent = 'نمای فقط‌خواندنی';
+      }
     }).catch(() => {});
   })();
 
@@ -873,30 +886,41 @@
       .replace(/\s+/g, '')
       .trim();
     const POLICY_ROLE_FA = {
-      admin: 'مدیر سیستم',
-      hospital_president: 'رئیس بیمارستان',
+      admin: 'مدیر داخلی',
+      hospital_president: 'ریاست بیمارستان',
       hospital_manager: 'مدیر بیمارستان',
-      quality_manager: 'مسئول بهبود کیفیت',
+      accreditation_manager: 'مدیر اعتباربخشی',
       accreditation_officer: 'کارشناس اعتباربخشی',
-      nursing_director: 'مدیر خدمات پرستاری (مترون)',
+      quality_control_manager: 'مدیر کنترل کیفیت',
+      quality_manager: 'مسئول بهبود کیفیت',
+      nursing_director: 'مدیر پرستاری (مترون)',
+      nursing_office_assistant: 'مسئول دفتر پرستاری',
       clinical_supervisor: 'سوپروایزر بالینی',
       education_supervisor: 'سوپروایزر آموزشی',
       infection_control_supervisor: 'سوپروایزر کنترل عفونت',
-      head_nurse: 'سرپرستار بخش',
-      staff_nurse: 'پرستار بخش',
-      patient_safety_officer: 'کارشناس ایمنی بیمار',
+      head_nurse: 'سرپرستار',
+      staff_nurse: 'پرستار',
+      patient_safety_officer: 'مسئول ایمنی بیمار',
+      medical_equipment_engineer: 'مسئول مهندسی تجهیزات پزشکی',
       medical_equipment_officer: 'مسئول تجهیزات پزشکی',
-      environmental_health_officer: 'کارشناس بهداشت محیط',
-      occupational_health_officer: 'کارشناس بهداشت حرفه‌ای',
+      environmental_health_officer: 'مسئول بهداشت محیط',
+      occupational_health_officer: 'مسئول بهداشت حرفه‌ای',
       pharmacy_manager: 'مسئول داروخانه',
       lab_manager: 'مسئول آزمایشگاه',
       imaging_manager: 'مسئول تصویربرداری',
       blood_bank_officer: 'مسئول بانک خون',
-      medical_records_manager: 'مسئول مدارک پزشکی',
-      it_manager: 'مسئول فناوری اطلاعات',
-      hr_manager: 'مسئول منابع انسانی',
+      medical_records_manager: 'مسئول مدارک پزشکی و فناوری اطلاعات سلامت',
+      it_manager: 'مدیر فناوری اطلاعات (IT)',
+      hr_manager: 'مدیر منابع انسانی',
+      financial_manager: 'مدیر مالی',
       finance_manager: 'مدیر مالی',
+      accounting_manager: 'مدیر حسابداری',
+      logistics_manager: 'مدیر خدمات پشتیبانی',
       facilities_manager: 'مسئول تأسیسات و پشتیبانی',
+      nutrition_manager: 'مدیر تغذیه',
+      social_worker: 'مددکار اجتماعی',
+      breastfeeding_specialist: 'کارشناس شیر مادر',
+      technical_officer: 'مسئول فنی',
       disaster_manager: 'دبیر بحران و بلایا',
     };
     const findRealMeasure = (code) => {
@@ -996,7 +1020,7 @@
 
     async function loadHospitalSigners() {
       try {
-        const res = await fetch('/api/users/signers');
+        const res = await fetch('/api/users/signers', { credentials: 'include' });
         if (res.ok) {
           const json = await res.json();
           if (json && json.users && json.users.length) {
@@ -1006,6 +1030,22 @@
         }
       } catch (err) {}
       hospitalUsers = fallbackDemoUsers;
+    }
+
+    async function hydrateMeasureFromApi() {
+      if (isCodeInvalid || !docCode || !window.CURRENT_AUTH_USER) return;
+      try {
+        const res = await fetch('/api/accreditation/measures/' + encodeURIComponent(docCode) + '/artifacts', { credentials: 'include' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.measure && matchedMeasure) {
+          if (data.measure.responsible_role) matchedMeasure.responsible_role = data.measure.responsible_role;
+          if (data.measure.responsible_role_fa) matchedMeasure.responsible_role_fa = data.measure.responsible_role_fa;
+          if (data.measure.axis_title) matchedMeasure.axis_title = data.measure.axis_title;
+          if (data.measure.standard_title) matchedMeasure.standard_title = data.measure.standard_title;
+          if (data.measure.statement && !matchedMeasure.statement) matchedMeasure.statement = data.measure.statement;
+        }
+      } catch (err) {}
     }
 
     function esc(s) {
@@ -1153,13 +1193,13 @@
       if (matchedMeasure) {
         const mTitle = matchedMeasure.title || matchedMeasure.statement || '';
         const roleKey = String(matchedMeasure.responsible_role || '').trim();
-        const roleFa = POLICY_ROLE_FA[roleKey] || roleKey;
+        const roleFa = matchedMeasure.responsible_role_fa || POLICY_ROLE_FA[roleKey] || roleKey;
         if (mTitle && (!base.title || base.title.includes('استقرار الزامات سنجه'))) {
           base.title = (DOC_TYPES_CONFIG[docType]?.title || 'سند استاندارد') + ' — ' + mTitle;
         }
         if (roleFa) base.responsible = roleFa;
-        if (matchedMeasure.axis_title || matchedMeasure.section_title) {
-          base.dept = matchedMeasure.axis_title || matchedMeasure.section_title;
+        if (matchedMeasure.axis_title || matchedMeasure.section_title || matchedMeasure.standard_title) {
+          base.dept = matchedMeasure.axis_title || matchedMeasure.section_title || matchedMeasure.standard_title;
         }
       }
       Object.assign(docStore, base, saved || {});
@@ -2343,6 +2383,8 @@
         return;
       }
       await loadHospitalSigners();
+      await hydrateMeasureFromApi();
+      if (window.CURRENT_AUTH_USER) applyShellUser(window.CURRENT_AUTH_USER);
       initDocData();
       renderTabContent();
 

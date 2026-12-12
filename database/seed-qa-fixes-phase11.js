@@ -186,17 +186,25 @@ function alignDirectivePermissions() {
   return updated;
 }
 
+function normalizeControlledDocsStatus() {
+  let changed = 0;
+  changed += db.prepare("UPDATE controlled_documents SET status = 'archived' WHERE (status IS NULL OR TRIM(status) = '') AND title LIKE '%منسوخ%'").run().changes;
+  changed += db.prepare("UPDATE controlled_documents SET status = 'approved' WHERE status IS NULL OR TRIM(status) = ''").run().changes;
+  return changed;
+}
+
 function runMigration() {
   const pdfsGenerated = ensureLibraryPdfFiles();
   const programsNormalized = normalizeImprovementProgramsStatus();
+  const docsNormalized = normalizeControlledDocsStatus();
   const kpisFixed = fixNegativeDesirabilityKpis();
   const directiveRolesAligned = alignDirectivePermissions();
   const syncRes = syncAllRoles();
 
   console.log(
-    `[Seed Phase11 QA Fixes] ✅ PDFs=${pdfsGenerated} · ProgramsNorm=${programsNormalized} · KPIsFixed=${kpisFixed} · DirectivesAligned=${directiveRolesAligned} · NIST(+${syncRes.added}/-${syncRes.removed})`
+    `[Seed Phase11 QA Fixes] ✅ PDFs=${pdfsGenerated} · ProgramsNorm=${programsNormalized} · DocsNorm=${docsNormalized} · KPIsFixed=${kpisFixed} · DirectivesAligned=${directiveRolesAligned} · NIST(+${syncRes.added}/-${syncRes.removed})`
   );
-  return { ok: true, pdfsGenerated, programsNormalized, kpisFixed, directiveRolesAligned, sync: syncRes };
+  return { ok: true, pdfsGenerated, programsNormalized, docsNormalized, kpisFixed, directiveRolesAligned, sync: syncRes };
 }
 
 module.exports = { runMigration };

@@ -215,12 +215,23 @@ async function run() {
     assert.equal(repAfter.status, 200);
     assert.ok(repAfter.data.scoring.weighted_pct >= scoreBefore);
 
-    const xlsx = await apiReq('/api/export/audit-day-package.xlsx?year=1405&mode=self', {
+    const xlsx = await apiReq('/api/export/audit-day-package.xlsx?year=1405&mode=self&scope=general', {
       cookie: ck,
       expectBinary: true,
     });
     assert.equal(xlsx.status, 200);
     assert.ok(xlsx.buffer.length > 35000);
+
+    // ۷-ب. بررسی خواندنی بودن همه ۸ مسیر انتقال خون برای مدیر پرستاری + حفاظت ناشناس سوپرادمین
+    const bloodPaths = ['/api/blood-dashboard', '/api/blood/units', '/api/blood/receipts', '/api/blood/bags', '/api/blood/samples', '/api/blood/qc', '/api/blood/events', '/api/blood/returns'];
+    for (const bp of bloodPaths) {
+      const bRes = await apiReq(bp, { cookie: ck });
+      assert.equal(bRes.status, 200, `nursing_director must get 200 on ${bp}, got ${bRes.status}`);
+    }
+    const bloodWriteBlocked = await apiReq('/api/blood/units', { method: 'POST', cookie: ck, body: { title: 'blocked-test' } });
+    assert.equal(bloodWriteBlocked.status, 403, 'nursing_director must be read-only (403) on blood writes');
+    const anonSuper = await apiReq('/api/auth/super-me');
+    assert.equal(anonSuper.status, 401, 'anonymous /api/auth/super-me must return 401');
 
     // ۸. تست عملی ثبت وضعیت سنجه توسط سمت تازه مجوزگرفته (مددکار اجتماعی)
     const sw = query(`
@@ -266,8 +277,13 @@ async function run() {
     for (const eid of cleanup.evidenceIds) {
       const f = query('SELECT file_path FROM evidence_files WHERE id = ?', [eid]).rows[0];
       if (f && f.file_path) {
-        const abs = path.resolve(__dirname, '..', f.file_path);
-        try { if (fs.existsSync(abs)) fs.unlinkSync(abs); } catch (e) {}
+        const candidates = [
+          path.resolve(__dirname, '..', f.file_path),
+          path.resolve(__dirname, '..', 'uploads', path.basename(f.file_path)),
+        ];
+        for (const abs of candidates) {
+          try { if (fs.existsSync(abs)) fs.unlinkSync(abs); } catch (e) {}
+        }
       }
       query('DELETE FROM evidence_files WHERE id = ?', [eid]);
     }

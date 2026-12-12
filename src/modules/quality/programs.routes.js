@@ -144,7 +144,7 @@ router.get('/programs', authRequired, hospitalScope, (req, res) => {
     const params = [req.hospitalId];
     const fType = matchFa(PROG_TYPES, req.query.type);
     if (fType) {
-      if (fType === 'بهبود') { where.push("p.program_type IN ('بهبود', 'بهبود کیفیت')"); }
+      if (fType === 'بهبود') { where.push("p.program_type NOT IN ('استراتژیک', 'عملیاتی')"); }
       else { where.push('p.program_type = ?'); params.push(fType); }
     }
     const fStatus = canonicalProgStatus(req.query.status);

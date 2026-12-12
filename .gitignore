@@ -9,6 +9,7 @@ tmp/
 *.db-wal
 *.bak
 *.bak_*
+*.bak.*
 backups/
 uploads/
 public/dist/
