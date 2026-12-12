@@ -1,7 +1,7 @@
 'use strict';
 // Service Worker حداقلی PWA — نسخه باندل‌شده (Phase 9)
 // فقط پوسته و فایل‌های استاتیک باندل‌شده را کش می‌کند؛ API هرگز کش نمی‌شود.
-const CACHE = 'hosp-v39-gen6-bundled';
+const CACHE = 'hosp-v40-phase11-qa';
 const SHELL = [
   '/synapse/',
   '/synapse/index.html',
@@ -11,11 +11,9 @@ const SHELL = [
 ];
 const NETWORK_FIRST = [
   /^\/synapse\/?$/,
-  /^\/synapse\/index\.html$/,
-  /^\/synapse\/catalog\.html$/,
+  /^\/synapse\/.*\.html$/,
   /^\/$/,
-  /^\/index\.html$/,
-  /^\/catalog\.html$/,
+  /^\/.*\.html$/,
 ];
 
 self.addEventListener('install', (e) => {
@@ -45,6 +43,7 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/synapse/api/')) return;
+  if (url.pathname.endsWith('/sw.js')) return;
   if (e.request.method !== 'GET') return;
 
   if (NETWORK_FIRST.some((rx) => rx.test(url.pathname))) {
