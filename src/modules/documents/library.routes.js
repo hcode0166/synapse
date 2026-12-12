@@ -98,11 +98,19 @@ async function storeUploadedFile(file) {
   return { filename, size: fs.statSync(filePath).size };
 }
 
-// نام فایل ذخیره‌شده همیشه uuid است؛ basename برای اطمینان از عدم path traversal
+// نام فایل ذخیره‌شده همیشه امن است؛ basename برای اطمینان از عدم path traversal
 function sendStoredFile(res, storedName, originalName) {
-  const safe = path.basename(String(storedName));
-  const abs = path.join(config.upload.dir, safe);
-  if (!fs.existsSync(abs)) return res.status(404).json({ error: 'فایل روی سرور موجود نیست' });
+  const safe = path.basename(String(storedName || ''));
+  if (!safe) return res.status(404).json({ error: 'فایل روی سرور موجود نیست' });
+  const candidates = [
+    path.join(config.upload.dir, safe),
+    path.join(config.upload.dir, 'library', safe),
+  ];
+  const abs = candidates.find(p => fs.existsSync(p));
+  if (!abs) return res.status(404).json({ error: 'فایل روی سرور موجود نیست' });
+  if (safe.toLowerCase().endsWith('.pdf')) {
+    res.setHeader('Content-Type', 'application/pdf');
+  }
   res.download(abs, originalName || safe);
 }
 
@@ -116,7 +124,11 @@ router.get('/library', authRequired, requireAnyPermission('view_library', 'manag
     const where = ['l.hospital_id = ?'];
     const params = [req.hospitalId];
     if (req.query.category && LIB_CATEGORIES.includes(req.query.category)) { where.push('l.category = ?'); params.push(req.query.category); }
-    if (req.query.q) { where.push('(l.title LIKE ? OR IFNULL(l.description, \'\') LIKE ?)'); params.push('%' + req.query.q + '%', '%' + req.query.q + '%'); }
+    if (req.query.q) {
+      const nq = '%' + normFa(req.query.q).toLowerCase() + '%';
+      where.push("(norm_fa(l.title) LIKE ? OR norm_fa(IFNULL(l.description, '')) LIKE ? OR norm_fa(IFNULL(l.file_name, '')) LIKE ?)");
+      params.push(nq, nq, nq);
+    }
     if (req.query.section_id) { where.push('l.section_id = ?'); params.push(req.query.section_id); }
     const rows = query(`SELECT l.*, u.full_name as uploaded_by_name, sec.title as section_title, sec.code as section_code
       FROM digital_library_items l LEFT JOIN users u ON l.uploaded_by = u.id

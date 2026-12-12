@@ -124,7 +124,10 @@
       : 'بالاترین درجه رسمی اعتباربخشی نسل ششم کسب شده است';
 
     var rawDiffHint = (rr && pr && rr.code !== pr.code)
-      ? '<span class="gen6-raw-pill" title="رتبه صرفاً عددی قبل از اعمال شرط مزیت‌ها و سوابق نظارتی">نمره عددی: ' + escHtml(rr.title_fa) + '</span>'
+      ? '<span class="gen6-raw-pill" title="رتبه صرفاً بر اساس نمره عددی (قبل از اعمال کف محور، ۵ مزیت و سوابق نظارتی)">نمره عددی: ' + escHtml(rr.title_fa) + '</span>'
+      : '';
+    var rankExplainHtml = (rr && pr && rr.code !== pr.code)
+      ? '<div style="margin-top:4px;font-size:11.5px;color:#b45309;line-height:1.6">نمره عددی معادل «' + escHtml(rr.title_fa) + '» است، اما رتبه رسمی واجدشرایط به‌دلیل ' + escHtml(blockers.length ? blockers.slice(0, 2).join(' و ') : 'شروط حاکمیتی/کف محور') + ' در سطح «' + escHtml(pr.title_fa) + '» قرار دارد.</div>'
       : '';
 
     var axesHtml = critAxes.map(function (ax) {
@@ -180,7 +183,7 @@
           '</div>' +
         '</div>' +
         '<div class="gen6-kpi-grid">' +
-          '<div class="gen6-kpi"><span class="gen6-kpi-lbl">درجه رسمی پیش‌بینی‌شده ' + rawDiffHint + '</span><span class="gen6-rank-badge">🏅 ' + escHtml(pr.title_fa) + '</span><span class="gen6-kpi-hint">' + escHtml(nextHint) + '</span></div>' +
+          '<div class="gen6-kpi"><span class="gen6-kpi-lbl">رتبه رسمی واجدشرایط ' + rawDiffHint + '</span><span class="gen6-rank-badge">🏅 ' + escHtml(pr.title_fa) + '</span><span class="gen6-kpi-hint">' + escHtml(nextHint) + '</span>' + rankExplainHtml + '</div>' +
           '<div class="gen6-kpi"><span class="gen6-kpi-lbl">امتیاز وزنی کل (نسل ۶)</span><span class="gen6-kpi-val" style="color:#0f3b66">' + faNum(sc.weighted_pct) + '٪</span><span class="gen6-kpi-hint">' + faNum(sc.earned_weight) + ' از ' + faNum(sc.total_weight) + ' امتیاز · کف محور: ' + faNum(sc.min_axis_pct) + '٪</span></div>' +
           '<div class="gen6-kpi"><span class="gen6-kpi-lbl">انطباق ایمنی بیمار (' + faNum(ps.total || 0) + ' سنجه)</span><span class="gen6-kpi-val" style="color:' + (ps.weighted_pct >= 80 ? '#059669' : '#d97706') + '">' + faNum(ps.weighted_pct) + '٪</span><span class="gen6-kpi-hint">' + faNum(ps.critical_count || 0) + ' سنجه ایمنی در وضعیت عدم‌انطباق</span></div>' +
           '<div class="gen6-kpi"><span class="gen6-kpi-lbl">پرونده شواهد و اقدامات اصلاحی</span><span class="gen6-kpi-val" style="color:#0d9488">' + faNum(sumC.evidence_files || 0) + ' <small style="font-size:13px;font-weight:700">شاهد</small></span><span class="gen6-kpi-hint">' + faNum(sumC.open_corrective_actions || 0) + ' اقدام اصلاحی فعال در حال پیگیری</span></div>' +
@@ -1022,10 +1025,11 @@
         '</div>' +
         '<div class="gen6-modal-b">' +
           '<div class="gen6-sim-top">' +
-            '<div class="gen6-sim-box"><small>وضعیت فعلی</small><b>🏅 ' + escHtml((b.predicted_rank && b.predicted_rank.title_fa) || '—') + '</b><span>کل: ' + faNum(b.weighted_pct) + '٪ · ایمنی: ' + faNum(b.safety_pct) + '٪ · کف محور: ' + faNum(b.min_axis_pct) + '٪</span></div>' +
+            '<div class="gen6-sim-box"><small>رتبه رسمی واجدشرایط فعلی' + (b.raw_rank && b.predicted_rank && b.raw_rank.code !== b.predicted_rank.code ? ' (نمره عددی: ' + escHtml(b.raw_rank.title_fa) + ')' : '') + '</small><b>🏅 ' + escHtml((b.predicted_rank && b.predicted_rank.title_fa) || '—') + '</b><span>کل: ' + faNum(b.weighted_pct) + '٪ · ایمنی: ' + faNum(b.safety_pct) + '٪ · کف محور: ' + faNum(b.min_axis_pct) + '٪</span></div>' +
             '<div class="gen6-sim-arrow">◀</div>' +
-            '<div class="gen6-sim-box projected' + (del.rank_upgraded ? ' upgraded' : '') + '"><small>پیش‌بینی پس از اصلاح (' + faNum(selCount) + ' سنجه)</small><b>🏆 ' + escHtml((s.predicted_rank && s.predicted_rank.title_fa) || '—') + '</b><span>کل: ' + faNum(s.weighted_pct) + '٪ (+' + faNum(del.weighted_pct) + ') · ایمنی: ' + faNum(s.safety_pct) + '٪ · کف محور: ' + faNum(s.min_axis_pct) + '٪</span></div>' +
+            '<div class="gen6-sim-box projected' + (del.rank_upgraded ? ' upgraded' : '') + '"><small>رتبه رسمی پس از اصلاح (' + faNum(selCount) + ' سنجه)' + (s.raw_rank && s.predicted_rank && s.raw_rank.code !== s.predicted_rank.code ? ' · عددی: ' + escHtml(s.raw_rank.title_fa) : '') + '</small><b>🏆 ' + escHtml((s.predicted_rank && s.predicted_rank.title_fa) || '—') + '</b><span>کل: ' + faNum(s.weighted_pct) + '٪ (+' + faNum(del.weighted_pct) + ') · ایمنی: ' + faNum(s.safety_pct) + '٪ · کف محور: ' + faNum(s.min_axis_pct) + '٪</span></div>' +
           '</div>' +
+          ((s.blockers && s.blockers.length) ? '<div style="margin:0 0 12px;padding:8px 12px;border-radius:10px;background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.28);font-size:12px;color:#92400e"><b>موانع باقی‌مانده برای ارتقاء:</b> ' + escHtml(s.blockers.join(' · ')) + '</div>' : '') +
           '<div class="gen6-sim-controls">' +
             '<label>رتبه هدف: <select onchange="openGen6SimulatorModal(this.value)">' +
               '<option value="excellent"' + (_simState.target_rank === 'excellent' ? ' selected' : '') + '>عالی (۸۵٪ کل / ۸۰٪ ایمنی و محور + ۵ مزیت)</option>' +
@@ -1054,7 +1058,8 @@
 
   window.downloadGen6AuditPackage = function (btnEl) {
     try {
-      var url = API.auditDayPackageUrl(_scoreMode);
+      var scope = (_lastReport && _lastReport.hospital_scope) ? _lastReport.hospital_scope : undefined;
+      var url = API.auditDayPackageUrl(_scoreMode, scope);
       if (btnEl) {
         var orig = btnEl.textContent;
         btnEl.disabled = true;

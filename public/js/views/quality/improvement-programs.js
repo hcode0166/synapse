@@ -180,6 +180,7 @@ async function saveProgram(){
     description:$('pf_desc').value.trim(), start_date:readJalaliDateInput('pf_start'),
     due_date:readJalaliDateInput('pf_due') };
   if(!b.title){ toast('عنوان برنامه الزامی است',true); return; }
+  if(typeof validateJalaliRange==='function' && !validateJalaliRange(b.start_date, b.due_date, 'بازه برنامه بهبود')) return;
   try{
     if(PRG.editId){ await API.updateProgram(PRG.editId,b); toast('برنامه به‌روزرسانی شد'); }
     else { await API.createProgram(b); toast('پیشنهاد برنامه ثبت شد و در انتظار تأیید است'); }

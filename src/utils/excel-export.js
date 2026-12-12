@@ -27,6 +27,12 @@ function addStyledSheet(wb, opts) {
 
   let startRow = 1;
 
+  // تعریف ستون‌ها بدون header تا ExcelJS ردیف اول (سلول A1 عنوان) را بازنویسی نکند
+  ws.columns = columns.map((c) => ({
+    key: c.key,
+    width: c.width || Math.max((c.header || '').length * 2, 14),
+  }));
+
   if (title && columns.length > 0) {
     ws.mergeCells(1, 1, 1, columns.length);
     const titleCell = ws.getCell(1, 1);
@@ -38,18 +44,10 @@ function addStyledSheet(wb, opts) {
     startRow = 2;
   }
 
-  ws.columns = columns.map((c) => ({
-    header: c.header,
-    key: c.key,
-    width: c.width || Math.max((c.header || '').length * 2, 14),
-  }));
-
-  if (title) {
-    columns.forEach((c, i) => {
-      const cell = ws.getCell(startRow, i + 1);
-      cell.value = c.header;
-    });
-  }
+  columns.forEach((c, i) => {
+    const cell = ws.getCell(startRow, i + 1);
+    cell.value = c.header;
+  });
 
   const hdrRowRef = ws.getRow(title ? startRow : 1);
   hdrRowRef.eachCell((cell) => {

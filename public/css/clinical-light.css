@@ -904,6 +904,46 @@ html[data-theme="dark"] .acd-start-top .acd-eyebrow { color: #fde68a; }
 .acd-start-step span { display: block; font-size: 11.5px; line-height: 1.6; color: var(--tm, #475569); }
 .acd-st-go { margin-right: auto; font-size: 12px; font-weight: 800; color: #0d9488 !important; white-space: nowrap; }
 
+/* Phase 11 QA: Mobile 390px Horizontal Overflow Guard */
+@media (max-width: 640px) {
+  html, body, #root, #content, .main, .panel, .gen6-exec-wrap, .hub {
+    max-width: 100vw;
+    overflow-x: clip;
+  }
+  .gen6-exec-top, .gen6-exec-actions, .phd {
+    flex-wrap: wrap !important;
+    min-width: 0;
+  }
+  .gen6-kpi-grid, .gen6-gov-strip, .gen6-two-col {
+    grid-template-columns: 1fr !important;
+  }
+  .gen6-scope-pill, .gen6-tool-btn, .gen6-print-btn {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .gen6-axis-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .gen6-axis-name {
+    min-width: 0;
+    flex: 1 1 140px;
+    overflow-wrap: anywhere;
+  }
+  .tbl-wrap, .rpg-t {
+    max-width: 100%;
+  }
+  .tbl-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .gen6-modal, .gen6-modal-lg {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    margin: 8px !important;
+  }
+}
+
 @media print {
   .syn-theme-fab, .gen6-exec-actions, .gen6-gov-cta, .acd-start-card, .acd-tabs-bar { display: none !important; }
 }

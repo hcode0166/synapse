@@ -426,6 +426,7 @@ async function saveCert(){
     issue_date:readJalaliDateInput('cf2_issue'), expiry_date:readJalaliDateInput('cf2_exp'),
     note:$('cf2_note').value.trim() };
   if(!b.title){ toast('عنوان گواهینامه الزامی است',true); return; }
+  if(typeof validateJalaliRange==='function' && !validateJalaliRange(b.issue_date, b.expiry_date, 'بازه اعتبار گواهینامه')) return;
   try{
     let id=CERT.editId;
     if(id) await API.updateCertification(id,b);

@@ -108,17 +108,66 @@ const progSelect = `SELECT p.*, pu.full_name as proposed_by_name, au.full_name a
   LEFT JOIN users au ON p.approved_by = au.id`;
 const canApprovePrograms = req => (req.user.permissions || []).includes('approve_programs');
 
+const PROG_STATUS_ALIASES = {
+  approved: 'تأییدشده',
+  'تایید شده': 'تأییدشده',
+  'تأیید شده': 'تأییدشده',
+  'تاییدشده': 'تأییدشده',
+  rejected: 'رد_شده',
+  'رد شده': 'رد_شده',
+  proposed: 'پیشنهاد_شده',
+  pending: 'پیشنهاد_شده',
+  'پیشنهاد شده': 'پیشنهاد_شده',
+  in_progress: 'در_حال_اجرا',
+  'در حال اجرا': 'در_حال_اجرا',
+  completed: 'تکمیل‌شده',
+  done: 'تکمیل‌شده',
+  'تکمیل شده': 'تکمیل‌شده',
+};
+function canonicalProgStatus(input) {
+  if (!input) return null;
+  const raw = String(input).trim();
+  const direct = matchFa(PROG_STATUSES, raw);
+  if (direct) return direct;
+  const lower = raw.toLowerCase();
+  if (PROG_STATUS_ALIASES[lower]) return PROG_STATUS_ALIASES[lower];
+  const n = normFa(raw);
+  for (const [k, v] of Object.entries(PROG_STATUS_ALIASES)) {
+    if (normFa(k) === n) return v;
+  }
+  return null;
+}
+
 router.get('/programs', authRequired, hospitalScope, (req, res) => {
   try {
     const where = ['p.hospital_id = ?'];
     const params = [req.hospitalId];
     const fType = matchFa(PROG_TYPES, req.query.type);
-    if (fType) { where.push('p.program_type = ?'); params.push(fType); }
-    const fStatus = matchFa(PROG_STATUSES, req.query.status);
-    if (fStatus) { where.push('p.status = ?'); params.push(fStatus); }
-    if (req.query.department) { where.push('p.department LIKE ?'); params.push('%' + req.query.department + '%'); }
-    if (req.query.q) { where.push("(p.title LIKE ? OR IFNULL(p.strategic_goal,'') LIKE ?)"); params.push('%' + req.query.q + '%', '%' + req.query.q + '%'); }
-    const rows = query(`${progSelect} WHERE ${where.join(' AND ')} ORDER BY p.created_at DESC`, params).rows;
+    if (fType) {
+      if (fType === 'بهبود') { where.push("p.program_type IN ('بهبود', 'بهبود کیفیت')"); }
+      else { where.push('p.program_type = ?'); params.push(fType); }
+    }
+    const fStatus = canonicalProgStatus(req.query.status);
+    if (fStatus) {
+      if (fStatus === 'تأییدشده') { where.push("p.status IN ('تأییدشده', 'approved')"); }
+      else if (fStatus === 'رد_شده') { where.push("p.status IN ('رد_شده', 'rejected')"); }
+      else if (fStatus === 'پیشنهاد_شده') { where.push("p.status IN ('پیشنهاد_شده', 'proposed', 'pending')"); }
+      else if (fStatus === 'در_حال_اجرا') { where.push("p.status IN ('در_حال_اجرا', 'in_progress')"); }
+      else if (fStatus === 'تکمیل‌شده') { where.push("p.status IN ('تکمیل‌شده', 'completed', 'done')"); }
+      else { where.push('p.status = ?'); params.push(fStatus); }
+    }
+    if (req.query.department) {
+      const nd = '%' + normFa(req.query.department).toLowerCase() + '%';
+      where.push("norm_fa(IFNULL(p.department,'')) LIKE ?");
+      params.push(nd);
+    }
+    if (req.query.q) {
+      const nq = '%' + normFa(req.query.q).toLowerCase() + '%';
+      where.push("(norm_fa(p.title) LIKE ? OR norm_fa(IFNULL(p.strategic_goal,'')) LIKE ? OR norm_fa(IFNULL(p.description,'')) LIKE ?)");
+      params.push(nq, nq, nq);
+    }
+    const rows = query(`${progSelect} WHERE ${where.join(' AND ')} ORDER BY p.created_at DESC`, params).rows
+      .map(r => ({ ...r, status: canonicalProgStatus(r.status) || r.status }));
     res.json({ programs: rows, can_approve: canApprovePrograms(req) });
   } catch (err) { console.error('[Programs]', err); res.status(500).json({ error: 'خطای سرور' }); }
 });

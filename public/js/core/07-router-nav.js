@@ -69,7 +69,7 @@ function syncRouteHash(p, opts = {}){
     } else if(S.accDepth === 2){
       targetHash = '#measures?sec=' + encodeURIComponent(S.openSec || '') + '&axis=' + encodeURIComponent(S.axis || '') + '&depth=2';
     } else {
-      targetHash = '#acc';
+      targetHash = '#measures';
     }
   }
   if(p === 'learn'){
@@ -311,8 +311,14 @@ function handleRoute(route, opts = {}){
 
   // ۳. مسیر مستقیم سنجه‌ها
   if(route.page === 'measures'){
-    restoreSubRouteState('measures', route.params);
-    go('measures', { skipHashUpdate: true });
+    const p = route.params || {};
+    if(!p.sec && !p.axis && p.depth === undefined && !p.tab){
+      S.accDepth = 0;
+      S.accCurrentTab = 'measures';
+    } else {
+      restoreSubRouteState('measures', p);
+    }
+    go('measures', { skipHashUpdate: true, fromHistory: opts.fromHistory });
     return;
   }
 
@@ -349,6 +355,11 @@ function initHashRouting(){
 
   const onNavChange = () => {
     if(window.__navigatingViaGo) return;
+    if(!S.user){
+      if(typeof closeAllModalsAndDrawers === 'function') closeAllModalsAndDrawers();
+      if(typeof renderLogin === 'function') renderLogin();
+      return;
+    }
     const r = parseHashRoute();
     handleRoute(r, { fromHistory: true });
   };

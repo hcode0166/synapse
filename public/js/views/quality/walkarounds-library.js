@@ -430,10 +430,10 @@ const CL_OPTIONS={
 };
 // تناوبِ پایش — معادل CADENCE_FA در src/services/checklist-cadence.js
 const CL_CADENCE_FA={daily:'روزانه', weekly:'هفتگی', monthly:'ماهانه', quarterly:'فصلی (سه‌ماهه)',
-  biannual:'شش‌ماهه', annual:'سالانه', ondemand:'موردی — بدون دوره‌ی ثابت'};
+  biannual:'شش‌ماهه', annual:'سالانه', ondemand:'موردی — بدون دوره‌ی ثابت', event_driven:'رویدادمحور (هنگام وقوع)'};
 // برچسبِ کوتاهِ همان تناوب، برای جدول
 const CL_CADENCE_SHORT={daily:'روزانه', weekly:'هفتگی', monthly:'ماهانه', quarterly:'فصلی',
-  biannual:'شش‌ماهه', annual:'سالانه', ondemand:'موردی'};
+  biannual:'شش‌ماهه', annual:'سالانه', ondemand:'موردی', event_driven:'رویدادمحور'};
 
 // نشانِ وضعیتِ پایش. سرور در c.due وضعیت را در لحظه حساب می‌کند (نگاه کنید به
 // checklistStatus)؛ این‌جا فقط به نشانِ رنگی ترجمه می‌شود.

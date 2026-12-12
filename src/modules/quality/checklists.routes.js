@@ -162,6 +162,16 @@ function itemHasSubmissions(checklistId, itemId) {
   return !!(r && r.c);
 }
 
+const hasNegativeChecklistWeight = (domains, flatItems) => {
+  const check = (list) => (Array.isArray(list) ? list : []).some((it) => {
+    if (!it || it.weight === undefined || it.weight === null || it.weight === '') return false;
+    const w = Number(it.weight);
+    return Number.isFinite(w) && w < 0;
+  });
+  if (check(flatItems)) return true;
+  return (Array.isArray(domains) ? domains : []).some((d) => check(d && d.items));
+};
+
 // به‌روزرسانی درجا: سؤال/حیطهٔ موجود با همان id آپدیت می‌شود تا پاسخ‌نامه‌های قبلی نشکنند.
 // سؤالِ حذف‌شده اگر پاسخ‌نامه داشته باشد فقط is_active = 0 می‌شود (از فرم زنده حذف، تاریخچه سالم).
 const saveChecklistTree = db.transaction((checklistId, hospitalId, domains, flatItems) => {
@@ -175,7 +185,7 @@ const saveChecklistTree = db.transaction((checklistId, hospitalId, domains, flat
     if (!text) return;
     const at = CL_ANSWER_TYPES.includes(it.answer_type) ? it.answer_type : 'likert5';
     const w = it.weight === undefined || it.weight === null || it.weight === '' ? null : Number(it.weight);
-    const weight = Number.isFinite(w) ? w : null;
+    const weight = (Number.isFinite(w) && w >= 0) ? w : null;
     if (it.id && prevItemSet.has(it.id)) {
       query(`UPDATE checklist_items SET domain_id = ?, question_text = ?, answer_type = ?, weight = ?, sort_order = ?, is_active = 1
         WHERE id = ? AND checklist_id = ?`, [domainId, text, at, weight, order, it.id, checklistId]);
@@ -227,7 +237,13 @@ router.get('/checklists', authRequired, requireAnyPermission('submit_checklists'
     const params = [req.hospitalId];
     if (req.query.status && CL_STATUSES.includes(req.query.status)) { where.push('c.status = ?'); params.push(req.query.status); }
     if (req.query.completion_type && CL_COMPLETION_TYPES.includes(req.query.completion_type)) { where.push('c.completion_type = ?'); params.push(req.query.completion_type); }
-    if (req.query.q) { where.push('(c.title LIKE ? OR IFNULL(c.checklist_code, \'\') LIKE ?)'); params.push('%' + req.query.q + '%', '%' + req.query.q + '%'); }
+    if (req.query.q) {
+      const qn = normFa(req.query.q);
+      if (qn) {
+        where.push('(norm_fa(c.title) LIKE ? OR norm_fa(IFNULL(c.checklist_code, \'\')) LIKE ?)');
+        params.push('%' + qn + '%', '%' + qn + '%');
+      }
+    }
     if (req.query.section_id) { where.push('c.section_id = ?'); params.push(req.query.section_id); }
     // «چک‌لیست‌های محول‌شده به من» — فیلتر روی جدول مسئولین اندازه‌گیری
     if (truthy(req.query.mine)) {
@@ -284,6 +300,9 @@ router.get('/checklists/:id', authRequired, requireAnyPermission('submit_checkli
 router.post('/checklists', authRequired, requirePermission('manage_checklists'), hospitalScope, async (req, res) => {
   const c = clBody(req.body, req.hospitalId);
   if (!c.title) return res.status(400).json({ error: 'عنوان چک‌لیست الزامی است' });
+  if (hasNegativeChecklistWeight(req.body.domains, req.body.items)) {
+    return res.status(400).json({ error: 'وزن سؤال چک‌لیست نمی‌تواند منفی باشد' });
+  }
   try {
     const id = uuid();
     query(`INSERT INTO checklists (id, hospital_id, ${CL_FIELDS.join(', ')}, has_domains, has_baseline, is_public, created_by, updated_by)
@@ -302,6 +321,9 @@ router.put('/checklists/:id', authRequired, requirePermission('manage_checklists
     if (!existing) return res.status(404).json({ error: 'چک‌لیست یافت نشد' });
     const c = clBody(req.body, req.hospitalId);
     if (!c.title) return res.status(400).json({ error: 'عنوان چک‌لیست الزامی است' });
+    if (hasNegativeChecklistWeight(req.body.domains, req.body.items)) {
+      return res.status(400).json({ error: 'وزن سؤال چک‌لیست نمی‌تواند منفی باشد' });
+    }
     // نسخه فقط وقتی بالا می‌رود که *محتوای* چک‌لیست عوض شده باشد (عنوان، هدف، سؤالات،
     // حیطه‌ها، تناوب، سند مادر) — نه با تغییر مسئولین اندازه‌گیری یا جابه‌جاییِ وضعیت.
     // سند کنترل‌شده با هر دست‌زدنی نسخه نمی‌خورد؛ فقط وقتی چیزی که کاربر با آن کار

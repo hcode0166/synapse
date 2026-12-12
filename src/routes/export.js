@@ -29,7 +29,92 @@ const safetySignals = require('../services/safety-signals');
 const kpiCommitteeBridge = require('../services/kpi-committee-bridge');
 const cleanBullet = (v) => (typeof v === 'string' ? v.replace(/[\uf0a7\uf0b7]/g, ' • ') : v);
 // چرا: سال سنجه‌ها شمسی است (۱۴۰۴/۱۴۰۵) — پیش‌فرض میلادی خروجی خالی می‌داد.
-const { todayJalali } = require('../config/jalali');
+const { todayJalali, toJalali } = require('../config/jalali');
+
+const ROLE_FA = {
+  admin: 'مدیر سیستم / ادمین',
+  hospital_president: 'رئیس بیمارستان',
+  hospital_manager: 'مدیر بیمارستان',
+  quality_manager: 'مسئول بهبود کیفیت',
+  accreditation_officer: 'کارشناس اعتباربخشی',
+  nursing_director: 'مدیر خدمات پرستاری (مترون)',
+  clinical_supervisor: 'سوپروایزر بالینی',
+  education_supervisor: 'سوپروایزر آموزشی',
+  infection_control_supervisor: 'سوپروایزر کنترل عفونت',
+  head_nurse: 'سرپرستار بخش',
+  staff_nurse: 'پرستار بخش',
+  nurse: 'پرستار',
+  nursing_office_assistant: 'کارشناس دفتر پرستاری',
+  patient_safety_officer: 'کارشناس ایمنی بیمار',
+  medical_equipment_officer: 'مسئول تجهیزات پزشکی',
+  environmental_health_officer: 'کارشناس بهداشت محیط',
+  occupational_health_officer: 'کارشناس بهداشت حرفه‌ای',
+  pharmacy_manager: 'مسئول داروخانه',
+  lab_manager: 'مسئول آزمایشگاه',
+  imaging_manager: 'مسئول تصویربرداری',
+  blood_bank_officer: 'مسئول بانک خون',
+  medical_records_manager: 'مسئول مدارک پزشکی و HIM',
+  it_manager: 'مسئول فناوری اطلاعات',
+  hr_manager: 'مسئول منابع انسانی',
+  finance_manager: 'مدیر مالی',
+  facilities_manager: 'مسئول تأسیسات و پشتیبانی',
+  disaster_manager: 'دبیر بحران و بلایا',
+  nutrition_officer: 'مسئول تغذیه',
+  social_worker: 'مددکار اجتماعی',
+  breastfeeding_specialist: 'کارشناس ترویج تغذیه با شیر مادر',
+  public_relations: 'روابط عمومی و شکایات',
+  emergency_manager: 'مسئول اورژانس',
+  or_supervisor: 'سوپروایزر اتاق عمل',
+  maternity_supervisor: 'مسئول زایشگاه و مادر و نوزاد',
+  outpatient_manager: 'مسئول درمانگاه و سرپایی',
+  cssd_officer: 'مسئول استریلیزاسیون (CSSD)',
+  all: 'همه نقش‌ها',
+};
+
+function buildRoleMap(hospitalId) {
+  const map = { ...ROLE_FA };
+  try {
+    const rows = query('SELECT code, title_fa FROM roles WHERE hospital_id = ? OR hospital_id IS NULL', [hospitalId]).rows || [];
+    for (const r of rows) {
+      if (r.code && r.title_fa) map[r.code] = r.title_fa;
+    }
+  } catch (e) {}
+  return map;
+}
+
+function roleLabel(code, roleMap) {
+  if (!code) return '—';
+  const map = roleMap || ROLE_FA;
+  return String(code)
+    .split(/[,،/|]+/)
+    .map((part) => {
+      const k = part.trim();
+      return map[k] || ROLE_FA[k] || k;
+    })
+    .filter(Boolean)
+    .join('، ') || '—';
+}
+
+function toJalaliStr(v) {
+  if (!v) return '—';
+  const s = String(v).trim();
+  if (!s) return '—';
+  if (/^1[34]\d{2}[/-]\d{1,2}[/-]\d{1,2}/.test(s)) return s.replace(/-/g, '/').slice(0, 10);
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) {
+    const gy = parseInt(m[1], 10);
+    const gm = parseInt(m[2], 10);
+    const gd = parseInt(m[3], 10);
+    if (gy >= 1900 && gy <= 2100) {
+      try {
+        const j = toJalali(gy, gm, gd);
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${j.jy}/${pad(j.jm)}/${pad(j.jd)}`;
+      } catch (e) {}
+    }
+  }
+  return s;
+}
 
 // ========================== خروجی Excel ==========================
 
@@ -58,11 +143,13 @@ router.get('/export/measures.xlsx', authRequired,
       'non_compliant': 'عدم تطابق', 'not_reviewed': 'بررسی نشده',
       'not_applicable': 'نامرتبط'
     };
+    const roleMap = buildRoleMap(req.hospitalId);
     const cleanText = v => typeof v === 'string' ? v.replace(/\uf0a7|\uf0b7/g, '  ') : v;
     rows.forEach(r => {
       r.status = STATUS_FA[r.status] || r.status;
       r.internal_status = STATUS_FA[r.internal_status] || r.internal_status || '';
       r.external_status = STATUS_FA[r.external_status] || r.external_status || '';
+      r.responsible_role = roleLabel(r.responsible_role, roleMap);
       r.title = cleanText(r.title);
       r.notes = cleanText(r.notes);
       r.na_reason = cleanText(r.na_reason);
@@ -328,13 +415,17 @@ router.get('/export/audit-day-package.xlsx', authRequired,
     const mode = ['self', 'internal', 'external'].includes(String(req.query.mode || 'self'))
       ? String(req.query.mode)
       : 'self';
+    const reqScope = ['general', 'psychiatric'].includes(String(req.query.scope || ''))
+      ? String(req.query.scope)
+      : undefined;
 
     const hospital = query('SELECT id, name FROM hospitals WHERE id = ?', [req.hospitalId]).rows[0] || {};
     const profile = query('SELECT hospital_type, beds_count, province, city, ceo_name, quality_manager_name FROM hospital_profiles WHERE hospital_id = ?', [req.hospitalId]).rows[0] || {};
-    const readiness = gen6Scoring.computeGen6Readiness(req.hospitalId, year, { score_mode: mode });
+    const roleMap = buildRoleMap(req.hospitalId);
+    const readiness = gen6Scoring.computeGen6Readiness(req.hospitalId, year, { score_mode: mode, scope: reqScope });
     const safetyRep = safetySignals.computeSafetySignalsReport(req.hospitalId, year);
     const sopRep = safetySignals.getSopReviewHealth(req.hospitalId);
-    const gapRep = gapAnalysis.analyzeGaps(req.hospitalId, year, { score_mode: mode });
+    const gapRep = gapAnalysis.analyzeGaps(req.hospitalId, year, { score_mode: mode, scope: reqScope });
     const kcRep = kpiCommitteeBridge.getKpiCommitteeAccreditationReport(req.hospitalId, year);
 
     const hospName = hospital.name || 'بیمارستان نمونه';
@@ -387,7 +478,7 @@ router.get('/export/audit-day-package.xlsx', authRequired,
       statement: cleanBullet(m.statement),
       status: STATUS_FA[m.status] || m.status,
       weight: m.weight,
-      responsible_role: m.responsible_role || '—',
+      responsible_role: roleLabel(m.responsible_role, roleMap),
       evidence_count: m.evidence_count,
       live_records: m.live_total_records,
       open_capa: m.open_capa_count,
@@ -420,10 +511,10 @@ router.get('/export/audit-day-package.xlsx', authRequired,
         status: STATUS_FA[g.current_status] || g.current_status,
         safety: g.is_patient_safety ? '★ ایمنی بیمار' : 'عادی',
         impact: `+${g.impact_pct}٪`,
-        role: g.responsible_role || '—',
+        role: roleLabel(g.responsible_role, roleMap),
         capa_status: ca ? `${ca.status} (${ca.progress_percent || 0}٪)` : 'فاقد CAPA باز',
         capa_owner: ca ? (ca.responsible_name || '—') : '—',
-        capa_due: ca ? (ca.due_date || '—') : `پیشنهاد: ${g.recommended_due_days} روز`,
+        capa_due: ca ? toJalaliStr(ca.due_date) : `پیشنهاد: ${g.recommended_due_days} روز`,
         suggestion: (g.suggested_actions || []).slice(0, 2).join(' | '),
       };
     });
@@ -444,7 +535,7 @@ router.get('/export/audit-day-package.xlsx', authRequired,
         category: r.authority || 'معاونت درمان',
         status: r.status === 'active' ? 'فعال (مؤثر)' : 'رفع‌شده',
         metric_or_penalty: `تنزل ${r.rank_penalty || 0} پله`,
-        evidence_or_note: r.resolution_note || r.issue_date || '—',
+        evidence_or_note: r.resolution_note || toJalaliStr(r.issue_date),
       })),
     ];
 
@@ -466,7 +557,7 @@ router.get('/export/audit-day-package.xlsx', authRequired,
         status: CADENCE_FA[c.cadence_status] || c.cadence_status,
         current_val: `${c.minutes_count} صورت‌جلسه`,
         target_val: c.meeting_frequency,
-        detail: c.overdue_decisions > 0 ? `${c.overdue_decisions} مصوبه معوق` : (c.last_meeting_date ? `آخرین جلسه: ${c.last_meeting_date}` : 'جلسه‌ای ثبت نشده'),
+        detail: c.overdue_decisions > 0 ? `${c.overdue_decisions} مصوبه معوق` : (c.last_meeting_date ? `آخرین جلسه: ${toJalaliStr(c.last_meeting_date)}` : 'جلسه‌ای ثبت نشده'),
       })),
     ];
 
@@ -476,7 +567,7 @@ router.get('/export/audit-day-package.xlsx', authRequired,
       title: d.title,
       doc_type: d.doc_type === 'policy' ? 'خط‌مشی' : (d.doc_type === 'procedure' ? 'روش اجرایی (SOP)' : 'دستورالعمل'),
       version: `${d.version_no || 1}.${d.revision_no || 0}`,
-      review_date: d.review_date || '—',
+      review_date: toJalaliStr(d.review_date),
       state: d.review_state === 'expired' ? `منقضی (${Math.abs(d.days_remaining || 0)} روز گذشته)` : `سررسید تا ${d.days_remaining || 0} روز`,
       _highlight: d.review_state === 'expired' ? 'FFFEE2E2' : (d.review_state === 'due_30d' ? 'FFFEF3C7' : null),
     }));

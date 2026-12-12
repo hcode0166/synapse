@@ -294,7 +294,8 @@ function computeFromData(raw, opts = {}) {
   const extraAdvantages = Math.max(0, Number(opts.extra_advantages) || 0);
   const resolveRegulatory = !!opts.resolve_regulatory;
 
-  const { yr, levelWeights, scope, nodes, measures, rankings, governance } = raw;
+  const { yr, levelWeights, scope: rawScope, nodes, measures, rankings, governance } = raw;
+  const scope = (opts.scope === 'general' || opts.scope === 'psychiatric') ? opts.scope : rawScope;
 
   const sectionByCode = {};
   const axisByCode = {};

@@ -188,6 +188,8 @@ async function hnSaveShiftTask(shiftType){
 }
 async function hnSubmitLeave(){
   const start_date=readJalaliDateInput('hn_lv_from'), end_date=readJalaliDateInput('hn_lv_to');
+  if(!start_date || !end_date) return;
+  if(typeof validateJalaliRange==='function' && !validateJalaliRange(start_date, end_date, 'بازه مرخصی')) return;
   try{ await API.hnLeaveSubmit({start_date, end_date, reason:$('hn_lv_reason').value}); toast('درخواست ثبت شد'); renderHeadNurse(); }
   catch(e){ toast(e.message,true); }
 }

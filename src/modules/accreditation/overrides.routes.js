@@ -120,108 +120,126 @@ router.get('/measures/search', authRequired, requirePermission('manage_users'), 
        عنوانِ خط‌مشی‌ها را هم در نتایج نمی‌بیند. وگرنه جست‌وجو تبدیل می‌شد
        به دور زدنِ کلِ مدلِ دسترسی.
    ===================================================================== */
+function normSearchQuery(s) {
+  return String(s || '')
+    .replace(/[يى]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و')
+    .replace(/[۰-۹]/g, d => '0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)])
+    .replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, ' ')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/[\u064B-\u0652\u0670]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
 const SEARCH_SOURCES = [
   { key: 'measure', fa: 'سنجه', page: 'measures', icon: '◆',
-    perms: null,   // درختِ سنجه برای همه‌ی کاربرانِ واردشده قابل دیدن است
-    // sub خالی است: نمایشِ level_type («measure») برای کاربر بی‌معنا بود و
-    // عنوانِ خودِ گروه («سنجه») همان را می‌گوید.
-    sql: `SELECT id, code AS code, COALESCE(NULLIF(title,''), statement, '') AS title, '' AS sub
-          FROM accreditation_sections
-          WHERE level_type = 'measure' AND (code LIKE ? OR title LIKE ? OR statement LIKE ?)
-          ORDER BY code LIMIT 8`,
-    params: (q) => [q, q, q] },
+    perms: null,
+    cols: ["norm_fa(code)", "norm_fa(COALESCE(title,''))", "norm_fa(COALESCE(statement,''))", "norm_fa(COALESCE(detail_text,''))"],
+    select: `SELECT id, code AS code, COALESCE(NULLIF(title,''), statement, '') AS title, '' AS sub FROM accreditation_sections`,
+    baseWhere: "level_type = 'measure'",
+    orderLimit: 'ORDER BY code LIMIT 10' },
   { key: 'document', fa: 'سند کنترل‌شده', page: 'documents', icon: '📄',
     perms: ['view_documents', 'manage_documents'],
-    sql: `SELECT id, doc_code AS code, title, COALESCE(doc_type,'') AS sub
-          FROM controlled_documents
-          WHERE hospital_id = ? AND (title LIKE ? OR doc_code LIKE ? OR purpose LIKE ? OR scope LIKE ?)
-          ORDER BY doc_type, title LIMIT 10`,
-    params: (q, h) => [h, q, q, q, q] },
+    cols: ["norm_fa(title)", "norm_fa(COALESCE(doc_code,''))", "norm_fa(COALESCE(purpose,''))", "norm_fa(COALESCE(scope,''))", "norm_fa(COALESCE(work_method,''))"],
+    select: `SELECT id, doc_code AS code, title, COALESCE(doc_type,'') AS sub FROM controlled_documents`,
+    baseWhere: 'hospital_id = ?', hasHosp: true,
+    orderLimit: 'ORDER BY doc_type, title LIMIT 10' },
   { key: 'process', fa: 'فرآیند', page: 'processes', icon: '⟳',
     perms: ['view_processes', 'manage_processes'],
-    sql: `SELECT id, process_code AS code, title, COALESCE(domain,'') AS sub
-          FROM processes WHERE hospital_id = ? AND (title LIKE ? OR process_code LIKE ? OR description LIKE ?)
-          ORDER BY title LIMIT 6`,
-    params: (q, h) => [h, q, q, q] },
+    cols: ["norm_fa(title)", "norm_fa(COALESCE(process_code,''))", "norm_fa(COALESCE(description,''))"],
+    select: `SELECT id, process_code AS code, title, COALESCE(domain,'') AS sub FROM processes`,
+    baseWhere: 'hospital_id = ?', hasHosp: true,
+    orderLimit: 'ORDER BY title LIMIT 6' },
   { key: 'checklist', fa: 'چک‌لیست', page: 'checklists', icon: '☑',
     perms: ['view_checklists', 'submit_checklists', 'manage_checklists'],
-    sql: `SELECT id, checklist_code AS code, title, '' AS sub
-          FROM checklists WHERE hospital_id = ? AND (title LIKE ? OR checklist_code LIKE ? OR purpose LIKE ?)
-          ORDER BY title LIMIT 6`,
-    params: (q, h) => [h, q, q, q] },
+    cols: ["norm_fa(title)", "norm_fa(COALESCE(checklist_code,''))", "norm_fa(COALESCE(purpose,''))"],
+    select: `SELECT id, checklist_code AS code, title, '' AS sub FROM checklists`,
+    baseWhere: 'hospital_id = ?', hasHosp: true,
+    orderLimit: 'ORDER BY title LIMIT 6' },
   { key: 'committee', fa: 'کمیته', page: 'committees', icon: '👥',
     perms: ['view_committees', 'manage_committees'],
-    sql: `SELECT id, '' AS code, name AS title, COALESCE(committee_type,'') AS sub
-          FROM committees WHERE hospital_id = ? AND name LIKE ? ORDER BY name LIMIT 5`,
-    params: (q, h) => [h, q] },
+    cols: ["norm_fa(name)"],
+    select: `SELECT id, '' AS code, name AS title, COALESCE(committee_type,'') AS sub FROM committees`,
+    baseWhere: 'hospital_id = ?', hasHosp: true,
+    orderLimit: 'ORDER BY name LIMIT 5' },
   { key: 'indicator', fa: 'شاخص', page: 'indicators', icon: '📈',
     perms: ['view_indicators', 'manage_indicators'],
-    sql: `SELECT id, code AS code, title, COALESCE(indicator_type,'') AS sub
-          FROM hospital_kpis WHERE hospital_id = ? AND (title LIKE ? OR code LIKE ?
-            OR numerator_description LIKE ? OR denominator_description LIKE ?)
-          ORDER BY title LIMIT 6`,
-    params: (q, h) => [h, q, q, q, q] },
+    cols: ["norm_fa(title)", "norm_fa(COALESCE(code,''))", "norm_fa(COALESCE(numerator_description,''))", "norm_fa(COALESCE(denominator_description,''))"],
+    select: `SELECT id, code AS code, title, COALESCE(indicator_type,'') AS sub FROM hospital_kpis`,
+    baseWhere: 'hospital_id = ?', hasHosp: true,
+    orderLimit: 'ORDER BY title LIMIT 6' },
   { key: 'library', fa: 'کتابخانه', page: 'documents', icon: '📚',
     perms: ['view_library', 'manage_library'],
-    sql: `SELECT id, '' AS code, title, '' AS sub
-          FROM digital_library_items WHERE hospital_id = ? AND (title LIKE ? OR description LIKE ?)
-          ORDER BY title LIMIT 5`,
-    params: (q, h) => [h, q, q] },
+    cols: ["norm_fa(title)", "norm_fa(COALESCE(description,''))", "norm_fa(COALESCE(file_name,''))"],
+    select: `SELECT id, '' AS code, title, '' AS sub FROM digital_library_items`,
+    baseWhere: 'hospital_id = ?', hasHosp: true,
+    orderLimit: 'ORDER BY title LIMIT 5' },
   { key: 'certification', fa: 'گواهینامه', page: 'documents', icon: '🏅',
     perms: ['view_certifications', 'manage_certifications'],
-    sql: `SELECT id, '' AS code, title, COALESCE(issuing_body,'') AS sub
-          FROM certifications WHERE hospital_id = ? AND (title LIKE ? OR issuing_body LIKE ?)
-          ORDER BY title LIMIT 5`,
-    params: (q, h) => [h, q, q] },
+    cols: ["norm_fa(title)", "norm_fa(COALESCE(issuing_body,''))"],
+    select: `SELECT id, '' AS code, title, COALESCE(issuing_body,'') AS sub FROM certifications`,
+    baseWhere: 'hospital_id = ?', hasHosp: true,
+    orderLimit: 'ORDER BY title LIMIT 5' },
   { key: 'program', fa: 'برنامه بهبود', page: 'programs', icon: '🎯',
     perms: ['view_programs', 'approve_programs'],
-    sql: `SELECT id, '' AS code, title, COALESCE(program_type,'') AS sub
-          FROM improvement_programs WHERE hospital_id = ? AND (title LIKE ? OR description LIKE ?)
-          ORDER BY title LIMIT 5`,
-    params: (q, h) => [h, q, q] },
+    cols: ["norm_fa(title)", "norm_fa(COALESCE(description,''))", "norm_fa(COALESCE(strategic_goal,''))"],
+    select: `SELECT id, '' AS code, title, COALESCE(program_type,'') AS sub FROM improvement_programs`,
+    baseWhere: 'hospital_id = ?', hasHosp: true,
+    orderLimit: 'ORDER BY title LIMIT 5' },
   { key: 'asset', fa: 'قلم / تجهیز', page: 'assets', icon: '🛠',
     perms: ['view_facility_assets', 'manage_facility_assets'],
-    sql: `SELECT id, asset_code AS code, title, COALESCE(category,'') AS sub
-          FROM facility_assets WHERE hospital_id = ? AND (title LIKE ? OR asset_code LIKE ? OR location LIKE ?)
-          ORDER BY title LIMIT 5`,
-    params: (q, h) => [h, q, q, q] },
+    cols: ["norm_fa(title)", "norm_fa(COALESCE(asset_code,''))", "norm_fa(COALESCE(location,''))"],
+    select: `SELECT id, asset_code AS code, title, COALESCE(category,'') AS sub FROM facility_assets`,
+    baseWhere: 'hospital_id = ?', hasHosp: true,
+    orderLimit: 'ORDER BY title LIMIT 5' },
   { key: 'drug', fa: 'قلم فرمولاری', page: 'pharmacy', icon: '💊',
     perms: ['view_pharmacy', 'manage_pharmacy'],
-    sql: `SELECT id, local_code AS code, generic_name AS title, COALESCE(brand_name,'') AS sub
-          FROM drug_formulary WHERE hospital_id = ? AND (generic_name LIKE ? OR brand_name LIKE ? OR local_code LIKE ?)
-          ORDER BY generic_name LIMIT 5`,
-    params: (q, h) => [h, q, q, q] },
+    cols: ["norm_fa(generic_name)", "norm_fa(COALESCE(brand_name,''))", "norm_fa(COALESCE(local_code,''))"],
+    select: `SELECT id, local_code AS code, generic_name AS title, COALESCE(brand_name,'') AS sub FROM drug_formulary`,
+    baseWhere: 'hospital_id = ?', hasHosp: true,
+    orderLimit: 'ORDER BY generic_name LIMIT 5' },
   { key: 'ward', fa: 'بخش پرستاری', page: 'nursing', icon: '🏥',
     perms: ['view_nursing', 'manage_nursing'],
-    sql: `SELECT id, '' AS code, title, '' AS sub
-          FROM nursing_wards WHERE hospital_id = ? AND title LIKE ? ORDER BY title LIMIT 5`,
-    params: (q, h) => [h, q] },
-  // کیسه‌ی خون با کدش پیدا می‌شود: وقتی سرِ بالین عارضه‌ای رخ می‌دهد، اولین چیزی
-  // که پرسیده می‌شود «این کد کیسه مالِ کیست و کجاست» است، نه فهرستِ کلِ موجودی.
+    cols: ["norm_fa(title)"],
+    select: `SELECT id, '' AS code, title, '' AS sub FROM nursing_wards`,
+    baseWhere: 'hospital_id = ?', hasHosp: true,
+    orderLimit: 'ORDER BY title LIMIT 5' },
   { key: 'bloodbag', fa: 'کیسه‌ی خون', page: 'blood', icon: '🩸',
     perms: ['view_blood', 'manage_blood'],
-    sql: `SELECT id, bag_code AS code, (product_type || ' ' || blood_group || rh) AS title,
-                 COALESCE(crossmatch_ward, issued_ward, '') AS sub
-          FROM blood_bags WHERE hospital_id = ? AND (bag_code LIKE ? OR crossmatch_patient LIKE ?)
-          ORDER BY expiry_date LIMIT 5`,
-    params: (q, h) => [h, q, q] },
+    cols: ["norm_fa(bag_code)", "norm_fa(COALESCE(crossmatch_patient,''))", "norm_fa(COALESCE(product_type,''))"],
+    select: `SELECT id, bag_code AS code, (product_type || ' ' || blood_group || rh) AS title, COALESCE(crossmatch_ward, issued_ward, '') AS sub FROM blood_bags`,
+    baseWhere: 'hospital_id = ?', hasHosp: true,
+    orderLimit: 'ORDER BY expiry_date LIMIT 5' },
 ];
 
 router.get('/search', authRequired, hospitalScope, (req, res) => {
   const raw = String(req.query.q || '').trim();
-  if (raw.length < 2) return res.json({ q: raw, groups: [], total: 0 });
-  const like = '%' + raw + '%';
+  const normQ = normSearchQuery(raw);
+  if (normQ.length < 2) return res.json({ q: raw, groups: [], total: 0 });
+  const tokens = normQ.split(' ').filter(t => t.length >= 2).slice(0, 4);
+  const searchTerms = tokens.length > 0 ? tokens : [normQ];
   const perms = (req.user && req.user.permissions) || [];
   const groups = [];
   for (const src of SEARCH_SOURCES) {
     if (src.perms && !src.perms.some(p => perms.includes(p))) continue;
     try {
-      const rows = query(src.sql, src.params(like, req.hospitalId)).rows;
+      const params = src.hasHosp ? [req.hospitalId] : [];
+      const tokenClauses = searchTerms.map((tk) => {
+        const lk = '%' + tk + '%';
+        src.cols.forEach(() => params.push(lk));
+        return '(' + src.cols.map(c => `${c} LIKE ?`).join(' OR ') + ')';
+      });
+      const sql = `${src.select} WHERE ${src.baseWhere} AND ${tokenClauses.join(' AND ')} ${src.orderLimit}`;
+      const rows = query(sql, params).rows;
       if (rows.length) {
         groups.push({
           key: src.key, fa: src.fa, page: src.page, icon: src.icon,
-          // عنوان بریده می‌شود: متنِ بعضی سنجه‌ها چند بند است و فرستادنِ کاملش
-          // هم پهنای باند را می‌خورد هم در فهرستِ نتایج جایی ندارد.
           items: rows.map(r => ({
             id: r.id, code: r.code || '',
             title: String(r.title || '').replace(/\s+/g, ' ').trim().slice(0, 220),
@@ -230,8 +248,6 @@ router.get('/search', authRequired, hospitalScope, (req, res) => {
         });
       }
     } catch (err) {
-      // یک جدولِ نبوده (ماژولی که هنوز مهاجرت نشده) نباید کلِ جست‌وجو را
-      // بترکاند — همان گروه رد می‌شود و بقیه جواب می‌دهند.
       console.error('[Search]', src.key, err.message);
     }
   }

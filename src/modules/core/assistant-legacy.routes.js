@@ -280,17 +280,23 @@ router.get('/assistant/usage', authRequired, hospitalScope, (req, res) => {
 
 router.get('/legal-duties', authRequired, hospitalScope, (req, res) => {
   try {
-    const role = req.user.role_code;
+    const role = String(req.user.role_code || '').trim().toLowerCase();
     const own = query(
       `SELECT duty_text, source, source_url, is_custom FROM role_legal_duties
-       WHERE role_code = ? AND hospital_id = ? ORDER BY sort_order, id`,
+       WHERE LOWER(TRIM(role_code)) = ? AND hospital_id = ? ORDER BY sort_order, id`,
       [role, req.hospitalId]
     ).rows;
-    const rows = own.length ? own : query(
+    let rows = own.length ? own : query(
       `SELECT duty_text, source, source_url, is_custom FROM role_legal_duties
-       WHERE role_code = ? AND hospital_id IS NULL ORDER BY sort_order, id`,
+       WHERE LOWER(TRIM(role_code)) = ? AND (hospital_id IS NULL OR TRIM(hospital_id) = '') ORDER BY sort_order, id`,
       [role]
     ).rows;
+    if (!rows.length && (role === 'head_nurse' || role === 'nurse')) {
+      rows = query(
+        `SELECT duty_text, source, source_url, is_custom FROM role_legal_duties
+         WHERE LOWER(TRIM(role_code)) = 'staff_nurse' AND (hospital_id IS NULL OR TRIM(hospital_id) = '') ORDER BY sort_order, id`
+      ).rows;
+    }
     res.json({ role_code: role, custom: own.length > 0, duties: rows });
   } catch (err) {
     console.error('[API] legal-duties error:', err);

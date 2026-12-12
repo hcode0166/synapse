@@ -420,8 +420,27 @@ function onJMonthChange(idPrefix){
   let dOpts=''; for(let d=1;d<=dim;d++) dOpts+=`<option value="${d}" ${d===Math.min(curD,dim)?'selected':''}>${fa(d)}</option>`;
   dSel.innerHTML=dOpts;
 }
+function isValidJalaliDate(jy, jm, jd){
+  if(!Number.isInteger(jy) || !Number.isInteger(jm) || !Number.isInteger(jd)) return false;
+  if(jy < 1300 || jy > 1500 || jm < 1 || jm > 12) return false;
+  const maxD = jalaliDaysInMonth(jy, jm);
+  return jd >= 1 && jd <= maxD;
+}
+function validateJalaliRange(fromIso, toIso, label){
+  if(fromIso && toIso && String(fromIso) > String(toIso)){
+    toast((label || 'بازه تاریخ') + ' نامعتبر است: تاریخ پایان نمی‌تواند پیش از تاریخ شروع باشد.', true);
+    return false;
+  }
+  return true;
+}
 function readJalaliDateInput(idPrefix){
-  const jy=+$(idPrefix+'_y').value, jm=+$(idPrefix+'_m').value, jd=+$(idPrefix+'_d').value;
+  const yEl=$(idPrefix+'_y'), mEl=$(idPrefix+'_m'), dEl=$(idPrefix+'_d');
+  if(!yEl||!mEl||!dEl) return '';
+  const jy=+yEl.value, jm=+mEl.value, jd=+dEl.value;
+  if(!isValidJalaliDate(jy, jm, jd)){
+    toast('تاریخ شمسی انتخاب‌شده نامعتبر است (مثلاً روز ۳۱ در ماه ۳۰روزه).', true);
+    return '';
+  }
   const g=toGregorian(jy,jm,jd);
   return `${g.gy}-${String(g.gm).padStart(2,'0')}-${String(g.gd).padStart(2,'0')}`;
 }
@@ -432,6 +451,11 @@ function readJalaliDateInput(idPrefix){
 function readJalaliDateInputOpt(idPrefix){
   const y=$(idPrefix+'_y'), m=$(idPrefix+'_m'), d=$(idPrefix+'_d');
   if(!y||!m||!d||!y.value||!m.value||!d.value) return '';
-  const g=toGregorian(+y.value,+m.value,+d.value);
+  const jy=+y.value, jm=+m.value, jd=+d.value;
+  if(!isValidJalaliDate(jy, jm, jd)){
+    toast('تاریخ شمسی انتخاب‌شده نامعتبر است (مثلاً روز ۳۱ در ماه ۳۰روزه).', true);
+    return '';
+  }
+  const g=toGregorian(jy,jm,jd);
   return `${g.gy}-${String(g.gm).padStart(2,'0')}-${String(g.gd).padStart(2,'0')}`;
 }

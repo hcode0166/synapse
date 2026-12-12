@@ -1,13 +1,91 @@
 // ============ API Client ============
 const API = {
+  _routeCtrl: null,
+  _handling401: false,
+  resetRouteAbort() {
+    try { if (this._routeCtrl) this._routeCtrl.abort(); } catch (e) {}
+    this._routeCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    return this._routeCtrl;
+  },
+  _isAuthEndpoint(path) {
+    const p = String(path || '');
+    return p.startsWith('/auth/login') || p.startsWith('/auth/logout') || p.startsWith('/auth/session')
+      || p.startsWith('/entry/role-login') || p.startsWith('/super/login');
+  },
+  _handleUnauthorized(path) {
+    if (this._isAuthEndpoint(path)) return;
+    if (this._handling401) return;
+    this._handling401 = true;
+    setTimeout(() => { this._handling401 = false; }, 1500);
+    try { this.resetRouteAbort(); } catch (e) {}
+    try { if (typeof window.closeAllModalsAndDrawers === 'function') window.closeAllModalsAndDrawers(); } catch (e) {}
+    const wasLoggedIn = (typeof S !== 'undefined' && S && (S.user || S.superAdmin));
+    if (typeof S !== 'undefined' && S) {
+      S.user = null;
+      S.superAdmin = null;
+    }
+    if (typeof GUIDE_STATE !== 'undefined') { try { GUIDE_STATE = null; } catch (e) {} }
+    try {
+      sessionStorage.removeItem('p_last_page');
+      sessionStorage.removeItem('p_measures_state');
+      sessionStorage.removeItem('p_hassan_state');
+      if (window.history && history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+      else location.hash = '';
+    } catch (e) {}
+    try {
+      const gb = document.getElementById('guideDockBtn'); if (gb) gb.remove();
+      const gp = document.getElementById('guidePanel'); if (gp) gp.classList.remove('open');
+      if (typeof window.appNavRefresh === 'function') window.appNavRefresh();
+      if (typeof renderGlobalHeader === 'function') renderGlobalHeader();
+      if (typeof renderGlobalFooter === 'function') renderGlobalFooter();
+      if (typeof renderLogin === 'function') renderLogin();
+    } catch (e) {}
+    if (wasLoggedIn && typeof toast === 'function') {
+      toast('نشست شما منقضی شده است. لطفاً دوباره وارد شوید.', true);
+    }
+  },
+  async _upload(path, fd, fallbackErr) {
+    const res = await fetch('/api' + path, { method: 'POST', credentials: 'include', body: fd });
+    const d = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      this._handleUnauthorized(path);
+      const err = new Error(d.error || 'نشست شما منقضی شده است');
+      err.status = 401;
+      throw err;
+    }
+    if (!res.ok) {
+      const err = new Error(d.error || fallbackErr || `خطای سرور (${res.status})`);
+      err.status = res.status;
+      throw err;
+    }
+    return d;
+  },
   async req(path, opts = {}) {
-    const res = await fetch('/api' + path, {
+    const method = String(opts.method || 'GET').toUpperCase();
+    const fetchOpts = {
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
       ...opts,
-    });
+    };
+    if (method === 'GET' && !fetchOpts.signal && this._routeCtrl && !this._isAuthEndpoint(path)
+        && !String(path || '').startsWith('/public/') && !String(path || '').startsWith('/entry/')) {
+      fetchOpts.signal = this._routeCtrl.signal;
+    }
+    let res;
+    try {
+      res = await fetch('/api' + path, fetchOpts);
+    } catch (e) {
+      if (e && e.name === 'AbortError') e.isAbort = true;
+      throw e;
+    }
     let data = null;
     try { data = await res.json(); } catch (e) { data = {}; }
+    if (res.status === 401 && !this._isAuthEndpoint(path)) {
+      this._handleUnauthorized(path);
+      const err = new Error(data.error || 'نشست شما منقضی شده است');
+      err.status = 401;
+      throw err;
+    }
     if (!res.ok) {
       // کد وضعیت را روی خطا نگه می‌داریم: بدون آن، فراخوان‌کننده نمی‌توانست «پیدا نشد»
       // را از «سقف درخواست» یا «خطای سرور» تشخیص دهد و همه را یکسان مدیریت می‌کرد.
@@ -129,8 +207,11 @@ const API = {
   kpiCommitteeBridge() { return this.get(this.wy('/accreditation/kpi-committee-bridge')); },
   serviceProfile() { return this.get(this.wy('/accreditation/service-profile')); },
   saveServiceProfile(services) { return this.put(this.wy('/accreditation/service-profile'), { services: services || {} }); },
-  auditDayPackageUrl(mode) {
-    const q = mode ? ('?mode=' + encodeURIComponent(mode)) : '';
+  auditDayPackageUrl(mode, scope) {
+    const params = [];
+    if (mode) params.push('mode=' + encodeURIComponent(mode));
+    if (scope === 'general' || scope === 'psychiatric') params.push('scope=' + encodeURIComponent(scope));
+    const q = params.length ? ('?' + params.join('&')) : '';
     const rel = '/api' + this.wy('/export/audit-day-package.xlsx' + q);
     return typeof window.__synUrl === 'function' ? window.__synUrl(rel) : rel;
   },

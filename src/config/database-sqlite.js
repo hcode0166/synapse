@@ -28,6 +28,31 @@ const db = new Database(dbPath, { verbose: null });
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
+// تابع نرمال‌سازی فارسی/عربی و ارقام درون SQLite — برای یکسان‌سازی جستجو در کل سامانه
+// (ي/ی، ك/ک، أ/إ/آ، ة/ه، ارقام فارسی/عربی ۰-۹/٠-٩، نیم‌فاصله و خط تیره)
+function normFaSql(s) {
+  if (s === null || s === undefined) return '';
+  return String(s)
+    .replace(/[يى]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و')
+    .replace(/[۰-۹]/g, (d) => '0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)])
+    .replace(/[٠-٩]/g, (d) => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, ' ')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/[\u064B-\u0652\u0670]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+try {
+  db.function('norm_fa', { deterministic: true }, normFaSql);
+} catch (e) {
+  console.warn('[DB] norm_fa registration warning:', e.message);
+}
+
 // سطل بازیافت: جدولش را می‌سازد و از اینجا به بعد هر DELETE را بایگانی می‌کند
 const recycleBin = require('../services/recycle-bin');
 recycleBin.init(db);

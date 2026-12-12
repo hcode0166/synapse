@@ -246,7 +246,7 @@ function chkItemAdder(di){
     <div class="fg" style="margin:0;grid-column:span 2"><label>متن سؤال</label><input id="${p}_q" placeholder="آیا محلول ضدعفونی دست در دسترس است؟"></div>
     <div class="fg" style="margin:0"><label>نوع پاسخ</label><select id="${p}_t">
       ${Object.entries(CL_TYPE_FA).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
-    <div class="fg" style="margin:0"><label>وزن (اختیاری)</label><input id="${p}_w" placeholder="۱" style="direction:ltr"></div>
+    <div class="fg" style="margin:0"><label>وزن (اختیاری)</label><input id="${p}_w" type="number" min="0" step="any" placeholder="۱" style="direction:ltr"></div>
     <button class="btn btn-o btn-sm" style="align-self:end;margin-bottom:1px" onclick="addChkItem(${di})">+ افزودن سؤال</button>
   </div>`;
 }
@@ -274,7 +274,12 @@ function addChkItem(di){
   const p='ci'+(di<0?'x':di);
   const q=($(p+'_q')?.value||'').trim(); if(!q){ toast('متن سؤال الزامی است',true); return; }
   const w=($(p+'_w')?.value||'').trim();
-  const it={question_text:q, answer_type:$(p+'_t').value, weight:w?Number(w):null};
+  const wNum = w === '' ? null : Number(w);
+  if(wNum !== null && (!Number.isFinite(wNum) || wNum < 0)){
+    toast('وزن سؤال نمی‌تواند منفی یا نامعتبر باشد', true);
+    return;
+  }
+  const it={question_text:q, answer_type:$(p+'_t').value, weight:wNum};
   (di<0?CHK.items:CHK.domains[di].items).push(it);
   drawChkBuilder();
 }

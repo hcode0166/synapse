@@ -248,6 +248,8 @@ async function reminderSnooze(key){
 async function addDelegate(){
   const body={delegate_user_id:$('dg_user').value, starts_at:readJalaliDateInput('dg_from'), ends_at:readJalaliDateInput('dg_to')};
   if(!body.delegate_user_id){ toast('همکاری برای جانشینی انتخاب کنید',true); return; }
+  if(!body.starts_at || !body.ends_at) return;
+  if(typeof validateJalaliRange==='function' && !validateJalaliRange(body.starts_at, body.ends_at, 'بازه جانشینی')) return;
   try{ await API.createDelegate(body); toast('جانشین ثبت شد'); renderInbox(); }
   catch(e){ toast(e.message,true); }
 }

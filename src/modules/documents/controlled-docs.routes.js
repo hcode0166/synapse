@@ -90,7 +90,7 @@ const mountCrud = (prefix, ...args) => common.mountCrud(router, prefix, ...args)
 
 // ===== مدارک کنترل‌شده (خط‌مشی / روش اجرایی / دستورالعمل) =====
 const DOC_TYPES = ['policy', 'procedure', 'instruction'];
-const DOC_STATUSES = ['draft', 'active', 'archived'];
+const DOC_STATUSES = ['draft', 'approved', 'active', 'archived'];
 const SIGNOFF_ROLES = ['preparer', 'approver', 'ratifier'];
 // فیلدهای متنی قابل ویرایش سند — یک منبع واحد برای INSERT/UPDATE/اسنپ‌شات نسخه
 const docCodes = require('../../services/doc-codes');
@@ -168,8 +168,15 @@ router.get('/documents', authRequired, requireAnyPermission('view_documents', 'm
     const where = ['d.hospital_id = ?'];
     const params = [req.hospitalId];
     if (req.query.doc_type && DOC_TYPES.includes(req.query.doc_type)) { where.push('d.doc_type = ?'); params.push(req.query.doc_type); }
-    if (req.query.status && DOC_STATUSES.includes(req.query.status)) { where.push('d.status = ?'); params.push(req.query.status); }
-    if (req.query.q) { where.push('(d.title LIKE ? OR IFNULL(d.doc_code, \'\') LIKE ?)'); params.push('%' + req.query.q + '%', '%' + req.query.q + '%'); }
+    const DOC_STATUS_ALIASES = { 'پیش‌نویس': 'draft', 'تأییدشده': 'approved', 'تاییدشده': 'approved', 'تایید شده': 'approved', 'جاری': 'active', 'بایگانی': 'archived' };
+    const rawStatus = req.query.status ? String(req.query.status).trim() : '';
+    const canonStatus = DOC_STATUSES.includes(rawStatus) ? rawStatus : (DOC_STATUS_ALIASES[rawStatus] || '');
+    if (canonStatus) { where.push('d.status = ?'); params.push(canonStatus); }
+    if (req.query.q) {
+      const nq = '%' + normFa(req.query.q).replace(/[۰-۹]/g, d => '0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)]).replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]).toLowerCase() + '%';
+      where.push("(norm_fa(d.title) LIKE ? OR norm_fa(IFNULL(d.doc_code, '')) LIKE ? OR norm_fa(IFNULL(d.purpose, '')) LIKE ?)");
+      params.push(nq, nq, nq);
+    }
     // فیلتر بر اساس گره درخت اعتباربخشی — پل «سنجه/محور ↔ سند»
     if (req.query.section_id) { where.push('d.section_id = ?'); params.push(req.query.section_id); }
     const result = query(`SELECT d.id, d.doc_type, d.title, d.doc_code, d.status, d.version_no, d.revision_no, d.issue_date,

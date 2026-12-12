@@ -403,7 +403,7 @@ function renderDutiesHub(){
         <summary class="hub-fold-h">کارهای دوره‌ای من در سامانه</summary>
         <div id="dutyList"><div class="dempty">در حال بارگذاری…</div></div>
       </details>
-      <details class="hub-fold">
+      <details class="hub-fold" open>
         <summary class="hub-fold-h">شرح وظایف قانونی این سمت</summary>
         <div id="legalList"><div class="dempty">در حال بارگذاری…</div></div>
       </details>

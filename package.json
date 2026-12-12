@@ -69,6 +69,7 @@
     "test:rbac-matrix": "node --test tests/rbac-endpoint-matrix.test.js",
     "test:gen6": "node --test tests/gen6-phases.test.js",
     "test:practical": "node scripts/practical-role-tour.js",
+    "test:operational": "node scripts/real-operational-test.js",
     "test:all": "node --test tests/unit.test.js tests/integration.test.js tests/rbac-matrix.test.js tests/form-engine.test.js tests/assistant-guardrails.test.js tests/gen6-phases.test.js"
   },
   "dependencies": {

@@ -957,7 +957,7 @@
               <span class="sn-hero-code-badge">
                 ${ICONS.measureBadge} <span>سنجه ملی <bdi dir="ltr">${m.code}</bdi></span>
               </span>
-              ${isSafety ? `<span class="sn-hero-safety-badge" style="display:inline-flex;align-items:center;gap:6px;">${ICONS.safetyAlert} <span>سنجه الزامی ایمنی بیمار (Never Event)</span></span>` : ''}
+              ${isSafety ? `<span class="sn-hero-safety-badge" style="display:inline-flex;align-items:center;gap:6px;">${ICONS.safetyAlert} <span>سنجه الزامی ایمنی بیمار</span></span>` : ''}
               <span class="sn-hero-level-pill" style="display:inline-flex;align-items:center;gap:6px;">${ICONS.levelGauge} <span>سطح ارزیابی: ${fa(m.measure_level || 1)}</span></span>
             </div>
             <div style="display:flex;align-items:center;gap:10px;">
@@ -1116,7 +1116,7 @@
                 ${isSafety ? `
                   <span class="sn-hero-safety-badge" style="display:inline-flex;align-items:center;gap:7px;font-size:13px;padding:6px 14px;">
                     ${ICONS.safetyAlert}
-                    <span>سنجه الزامی ایمنی بیمار (Never Event)</span>
+                    <span>سنجه الزامی ایمنی بیمار</span>
                   </span>
                 ` : ''}
                 <span class="sn-hero-level-pill" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:6px 14px;">
@@ -1341,7 +1341,7 @@
       <tr>
         <td>${fa(idx + 1)}</td>
         <td style="font-weight:700;color:var(--sn-gold-light)">${escapeHtml(c.title)}</td>
-        <td>${escapeHtml(c.cadence || 'دوره‌ای')}</td>
+        <td>${escapeHtml(({ daily: 'روزانه', weekly: 'هفتگی', monthly: 'ماهانه', quarterly: 'فصلی', biannual: 'شش‌ماهه', semiannual: 'شش‌ماهه', annual: 'سالانه', ondemand: 'موردی', occasional: 'موردی', event_driven: 'رویدادمحور' }[c.cadence]) || c.cadence || 'دوره‌ای')}</td>
         <td>${escapeHtml(c.collector || 'سوپروایزر / کارشناس کیفیت')}</td>
         <td>${escapeHtml(c.supervisor || 'مدیریت کیفیت')}</td>
         <td><span class="sn-hero-level-pill">بدون مغایرت</span></td>
@@ -1620,7 +1620,7 @@
             <div>
               <h3 style="margin:0;font-size:15px;font-weight:800;color:var(--sn-gold-light)">سامانه جامع مدیریت خطا و ایمنی بیمار</h3>
               <div style="font-size:12px;color:var(--sn-text-muted);margin-top:4px">
-                شامل ۱۲۱ سنجه الزامی ایمنی بیمار، وقایع ۲۸‌گانه ناخواسته (Never Events)، ابزارهای RCA و FMEA
+                شامل ۱۲۱ سنجه الزامی ایمنی بیمار، مدیریت وقایع ناخواسته (RCA و FMEA) و ایمنی بالینی
               </div>
             </div>
             <div style="font-size:12px;font-weight:700;color:var(--sn-gold);background:rgba(212,175,90,0.15);border:1px solid rgba(212,175,90,0.35);padding:6px 14px;border-radius:20px">
@@ -1663,7 +1663,7 @@
                 ${ICONS.measureBadge}
                 <span>سنجه ملی <bdi dir="ltr">${m.code}</bdi></span>
               </span>
-              <span class="sn-hero-safety-badge" style="display:inline-flex;align-items:center;gap:6px;">${ICONS.safetyAlert} <span>سنجه الزامی ایمنی بیمار (Never Event)</span></span>
+              <span class="sn-hero-safety-badge" style="display:inline-flex;align-items:center;gap:6px;">${ICONS.safetyAlert} <span>سنجه الزامی ایمنی بیمار</span></span>
               <span class="sn-hero-level-pill" style="display:inline-flex;align-items:center;gap:6px;">${ICONS.levelGauge} <span>سطح ارزیابی: ${fa(m.measure_level || 1)}</span></span>
             </div>
             <div style="display:flex;align-items:center;gap:10px;">
@@ -1698,7 +1698,7 @@
               <span class="sn-std-pill-meta">${fa(mList.length)} سنجه الزامی مصوب وزارت بهداشت</span>
               <span class="sn-std-pill-book">کتاب استانداردهای اعتباربخشی ملی</span>
             </div>
-            <h1 class="sn-std-title-text">۱۲۱ سنجه الزامی ایمنی بیمار (Never Events)</h1>
+            <h1 class="sn-std-title-text">۱۲۱ سنجه الزامی ایمنی بیمار</h1>
             <div class="sn-std-subtitle-text">
               فهرست کامل و یکپارچه سنجه‌های الزامی ایمنی بیمار با دسترسی فوری به مستندات، چک‌لیست‌ها و راهنمای کتاب:
             </div>
@@ -2227,7 +2227,7 @@
     // ۵. الگوهای چک‌لیست‌های ممیزی (Checklists)
     (data.checklists || []).forEach(c => {
       const dInfo = parseItemDate(c.last_submission_at || c.created_at);
-      const cadenceFa = { daily: 'روزانه', weekly: 'هفتگی', monthly: 'ماهانه', quarterly: 'فصلی', semiannual: 'شش‌ماهه', annual: 'سالانه', occasional: 'موردی' }[c.cadence] || (c.cadence || 'دوره‌ای');
+      const cadenceFa = { daily: 'روزانه', weekly: 'هفتگی', monthly: 'ماهانه', quarterly: 'فصلی', biannual: 'شش‌ماهه', semiannual: 'شش‌ماهه', annual: 'سالانه', ondemand: 'موردی', occasional: 'موردی', event_driven: 'رویدادمحور' }[c.cadence] || (c.cadence || 'دوره‌ای');
       const subsCount = c.submissions_count || 0;
       unified.push({
         id: c.id,
@@ -2928,7 +2928,7 @@ function renderArtifactsCardsTrackHtml(measureCode, items, activeTab) {
     if (type === 'checklist') {
       const code = item.checklist_code || 'CHK';
       const subsCount = item.submissions_count || 0;
-      const cadenceFa = { daily: 'روزانه', weekly: 'هفتگی', monthly: 'ماهانه', quarterly: 'فصلی', semiannual: 'شش‌ماهه', annual: 'سالانه', occasional: 'موردی' }[item.cadence] || (item.cadence || 'دوره‌ای');
+      const cadenceFa = { daily: 'روزانه', weekly: 'هفتگی', monthly: 'ماهانه', quarterly: 'فصلی', biannual: 'شش‌ماهه', semiannual: 'شش‌ماهه', annual: 'سالانه', ondemand: 'موردی', occasional: 'موردی', event_driven: 'رویدادمحور' }[item.cadence] || (item.cadence || 'دوره‌ای');
 
       return `
         <div class="sn-artifact-card" style="flex:0 0 340px;width:340px;min-width:340px;background:linear-gradient(145deg, rgba(21,29,41,0.94) 0%, rgba(13,18,27,0.96) 100%);border:1px solid rgba(212,175,90,0.28);border-radius:18px;padding:22px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 8px 24px rgba(0,0,0,0.38);transition:all 0.25s ease;text-align:right;"

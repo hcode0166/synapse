@@ -460,9 +460,56 @@ function toggleSidebarOrCollapse(){
   }
 }
 
+function closeAllModalsAndDrawers(){
+  try {
+    document.querySelectorAll('.gen6-modal-backdrop, .btn-modal-backdrop, .modal-backdrop, #procKpiModal, [data-syn-modal="1"]').forEach(el => el.remove());
+    document.querySelectorAll('[role="dialog"][aria-modal="true"]').forEach(dlg => {
+      const p = dlg.parentElement;
+      if (p && p !== document.body && getComputedStyle(p).position === 'fixed') p.remove();
+      else if (dlg.id !== 'settDrawer') dlg.remove();
+    });
+    if (typeof window.toggleSettDrawer === 'function') window.toggleSettDrawer(false);
+    const ent = document.getElementById('ent-assistant-drawer');
+    if (ent) ent.style.display = 'none';
+    const gp = document.getElementById('guidePanel');
+    if (gp) gp.classList.remove('open');
+    if (typeof window.appNavCloseMore === 'function') window.appNavCloseMore();
+    if (typeof closeSidebar === 'function' && window.innerWidth <= 1000) closeSidebar();
+  } catch (e) {}
+}
+window.closeAllModalsAndDrawers = closeAllModalsAndDrawers;
+
+if (!window.__synGlobalEscBound) {
+  window.__synGlobalEscBound = true;
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const modals = Array.from(document.querySelectorAll('.gen6-modal-backdrop, .btn-modal-backdrop, .modal-backdrop, #procKpiModal, [data-syn-modal="1"]'));
+    if (modals.length) {
+      modals[modals.length - 1].remove();
+      return;
+    }
+    const dialogs = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]'));
+    if (dialogs.length) {
+      const top = dialogs[dialogs.length - 1];
+      const p = top.parentElement;
+      if (p && p !== document.body && getComputedStyle(p).position === 'fixed') p.remove();
+      else if (top.id !== 'settDrawer') top.remove();
+      return;
+    }
+    const ent = document.getElementById('ent-assistant-drawer');
+    if (ent && ent.style.display && ent.style.display !== 'none') ent.style.display = 'none';
+  });
+}
+
 function go(p, opts = {}){
+  if(!S.user){
+    if(typeof renderLogin === 'function') renderLogin();
+    return;
+  }
   if(!isValidAppPage(p)) p = defaultLanding();
   if(!$('content')) return;
+  if(typeof API !== 'undefined' && typeof API.resetRouteAbort === 'function') API.resetRouteAbort();
+  closeAllModalsAndDrawers();
   S.page=p;
   saveCurrentRouteState(p);
   if(!opts.skipHashUpdate){

@@ -171,9 +171,17 @@ async function storeUploadedFile(file) {
 }
 
 function sendStoredFile(res, storedName, origName) {
-  const safe = path.basename(String(storedName));
-  const abs = path.join(config.upload.dir, safe);
-  if (!fs.existsSync(abs)) return res.status(404).json({ error: 'فایل روی سرور موجود نیست' });
+  const safe = path.basename(String(storedName || ''));
+  if (!safe) return res.status(404).json({ error: 'فایل روی سرور موجود نیست' });
+  const candidates = [
+    path.join(config.upload.dir, safe),
+    path.join(config.upload.dir, 'library', safe),
+  ];
+  const abs = candidates.find(p => fs.existsSync(p));
+  if (!abs) return res.status(404).json({ error: 'فایل روی سرور موجود نیست' });
+  if (safe.toLowerCase().endsWith('.pdf')) {
+    res.setHeader('Content-Type', 'application/pdf');
+  }
   res.download(abs, origName || safe);
 }
 

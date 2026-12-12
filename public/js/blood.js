@@ -188,6 +188,19 @@ RPG.define({
       ],
     },
   },
+  listNotice(tab, items, manage) {
+    const list = Array.isArray(items) ? items : [];
+    const sampleCount = list.filter(r => !r.created_by || (tab === 'returns' && !r.bag_code) || /نمونه|آزمایشی|دمو/.test(String(r.note || r.title || ''))).length;
+    const notes = [];
+    if (!manage) {
+      notes.push('نقش شما در ماژول طب انتقال خون دارای دسترسی مشاهده (فقط‌خواندنی) است و امکان ثبت یا ویرایش رکورد ندارد.');
+    }
+    if (sampleCount > 0) {
+      notes.push(`تعداد ${fa(sampleCount)} رکورد در این فهرست فاقد کد/ثبت‌کننده عملیاتی است و به‌عنوان «داده نمونه/اولیه» برای آموزش نمایش داده می‌شود.`);
+    }
+    if (!notes.length) return '';
+    return `<div style="margin-bottom:12px;padding:10px 14px;border-radius:10px;background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.28);font-size:12.5px;line-height:1.8;color:var(--txt)">ℹ️ ${notes.join(' · ')}</div>`;
+  },
   dashboard(d, key) {
     const c = (n, l, clr, tab) => RPG.card(key, n, l, clr, tab);
     const p48 = d.events_within_48h_pct;

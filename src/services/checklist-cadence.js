@@ -21,7 +21,7 @@ const {
   toJalali, jalaliYearRange, jalaliMonthRange, tehranTodayStr,
 } = require('../config/jalali');
 
-const CADENCES = ['daily', 'weekly', 'monthly', 'quarterly', 'biannual', 'annual', 'ondemand'];
+const CADENCES = ['daily', 'weekly', 'monthly', 'quarterly', 'biannual', 'annual', 'ondemand', 'event_driven'];
 
 const CADENCE_FA = {
   daily: 'روزانه',
@@ -31,6 +31,7 @@ const CADENCE_FA = {
   biannual: 'شش‌ماهه',
   annual: 'سالانه',
   ondemand: 'موردی — بدون دوره‌ی ثابت',
+  event_driven: 'رویدادمحور (هنگام وقوع)',
 };
 
 // چند روز مانده به پایان دوره، سررسید در کارتابل ظاهر شود. برای دوره‌های کوتاه کل دوره،

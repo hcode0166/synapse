@@ -159,6 +159,7 @@ const BOOT_STEPS = [
   { name: '138_seed_phase8_psych_and_kpis', load: () => require('./seed-phase8-psych-and-kpis').runMigration },
   { name: '139_seed_learning_progress', load: () => require('./seed-learning-progress').runMigration },
   { name: '140_seed_phase10_role_perms', load: () => require('./seed-phase10-role-perms').runMigration },
+  { name: '141_seed_qa_fixes_phase11', load: () => require('./seed-qa-fixes-phase11').runMigration },
 ];
 
 function ensureMigrationsTable() {

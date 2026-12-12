@@ -43,17 +43,42 @@ const RPG = {
       return;
     }
     $('ptitle').textContent = m.title;
+    st._seq = (st._seq || 0) + 1;
+    const seq = st._seq;
+    const activeTab = st.tab;
     try {
-      if (st.tab === 'dash') {
-        st.dash = await API.get('/' + key + '-dashboard');
+      if (activeTab === 'dash') {
+        const dashData = await API.get('/' + key + '-dashboard');
+        if (st._seq !== seq) return;
+        st.dash = dashData;
         this.shell(key, m.title, m.sub, m.icon, m.dashboard(st.dash, key));
-      } else if (m.custom && m.custom[st.tab]) {
-        await m.custom[st.tab]();
+      } else if (m.custom && m.custom[activeTab]) {
+        await m.custom[activeTab]();
       } else {
-        st.items = (await API.get('/' + key + '/' + st.tab)).items || [];
+        const res = await API.get('/' + key + '/' + activeTab);
+        if (st._seq !== seq) return;
+        st.items = res.items || [];
         this.drawList(key);
       }
-    } catch (e) { toast(e.message, true); }
+    } catch (e) {
+      if (e && e.isAbort) return;
+      if (st._seq !== seq) return;
+      st.items = [];
+      st.dash = null;
+      const is403 = e && e.status === 403;
+      const titleErr = is403 ? 'عدم دسترسی به این بخش' : 'داده تازه دریافت نشد';
+      const detailErr = esc((e && e.message) || (is403 ? 'نقش شما مجوز مشاهده این زبانه را ندارد.' : 'خطا در برقراری ارتباط با سرور'));
+      const tabLabel = (m.tabs.find(([k]) => k === activeTab) || [])[1] || activeTab;
+      const errHtml = `
+        <div class="empty" style="padding:28px 16px;text-align:center;border:1px dashed var(--bdr);border-radius:12px">
+          <div style="font-size:26px;margin-bottom:8px">${is403 ? '🔒' : '⚠️'}</div>
+          <div style="font-weight:700;margin-bottom:6px">${titleErr} (${esc(tabLabel)})</div>
+          <div style="color:var(--mut);font-size:13px;margin-bottom:14px">${detailErr}</div>
+          ${!is403 ? `<button class="btn btn-o btn-sm" onclick="RPG.render('${key}')">تلاش مجدد</button>` : ''}
+        </div>`;
+      this.shell(key, m.title, m.sub, m.icon, errHtml);
+      toast(e && e.message ? e.message : titleErr, true);
+    }
   },
 
   go(key, tab) {
@@ -112,10 +137,15 @@ const RPG = {
         <button class="btn btn-o btn-sm" onclick="RPG.edit('${key}','${r.id}')">ویرایش</button>
         <button class="btn btn-o btn-sm" onclick="RPG.remove('${key}','${r.id}')">حذف</button></td>` : ''}
     </tr>`).join('');
+    const noticeHtml = typeof m.listNotice === 'function' ? (m.listNotice(st.tab, st.items, manage) || '') : '';
     const body = `
+      ${noticeHtml}
       ${manage ? `<div style="margin-bottom:12px">
         <button class="btn btn-g btn-sm" onclick="RPG.edit('${key}','')">+ ثبت جدید</button>
-        <button class="btn btn-o btn-sm" onclick="RPG.print('${key}')">🖨 چاپ فهرست</button></div>` : ''}
+        <button class="btn btn-o btn-sm" onclick="RPG.print('${key}')">🖨 چاپ فهرست</button></div>`
+      : `<div style="margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-size:12px;color:var(--mut);padding:4px 10px;border-radius:999px;border:1px solid var(--bdr)">🔒 نمای فقط‌خواندنی</span>
+        <button class="btn btn-o btn-sm" onclick="RPG.print('${key}')">🖨 چاپ فهرست</button></div>`}
       <div id="rpg_form"></div>
       ${rows ? `<div style="overflow-x:auto"><table class="rpg-t"><thead><tr>
         ${cols.map(f => `<th>${esc(f.l.replace(' *', ''))}</th>`).join('')}

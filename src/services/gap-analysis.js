@@ -86,7 +86,8 @@ function suggestActions(measure, status) {
 function analyzeGaps(hospitalId, year, opts = {}) {
   const yr = String(year);
   const scoreMode = ['self', 'internal', 'external'].includes(opts.score_mode) ? opts.score_mode : 'self';
-  const readiness = gen6Scoring.computeGen6Readiness(hospitalId, yr, { score_mode: scoreMode });
+  const scope = (opts.scope === 'general' || opts.scope === 'psychiatric') ? opts.scope : undefined;
+  const readiness = gen6Scoring.computeGen6Readiness(hospitalId, yr, { score_mode: scoreMode, scope });
 
   const axisTitleMap = {};
   (readiness.axes || []).forEach((a) => { axisTitleMap[a.code] = a.title; });

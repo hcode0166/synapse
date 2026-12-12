@@ -545,11 +545,11 @@
               خط‌مشی استاندارد بیمارستان
             </h2>
             <span class="policy-brand-badge" id="headerMeasureCode" style="font-size:11.5px;background:rgba(212,175,90,0.22);border:1px solid rgba(212,175,90,0.45);padding:3px 10px;border-radius:6px;color:#fff;font-weight:800;">
-              سنجه ملی: ج-۱-۲-۱
+              سنجه ملی: —
             </span>
           </div>
           <div id="headerMeasureStmt" style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:550px;">
-            حقوق گیرنده خدمت و حفظ حریم خصوصی بیمار
+            در حال بارگذاری مشخصات سنجه…
           </div>
         </div>
       </div>
@@ -803,7 +803,7 @@
       }
     });
 
-    const activeCode = (new URLSearchParams(window.location.search).get('code') || 'ج-۱-۲-۱');
+    const activeCode = (new URLSearchParams(window.location.search).get('code') || new URLSearchParams(window.location.search).get('measure') || '').trim();
 
     let html = '';
     for (const [key, grp] of Object.entries(groups)) {
@@ -865,7 +865,49 @@
   });
 
   const urlParams = new URLSearchParams(window.location.search);
-    const docCode = urlParams.get('code') || urlParams.get('measure') || 'ج-۱-۲-۱';
+    const rawRequestedCode = (urlParams.get('code') || urlParams.get('measure') || '').trim();
+    const normCodeKey = (s) => String(s || '')
+      .replace(/[۰-۹]/g, d => '0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)])
+      .replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+      .replace(/[\u2010-\u2015\u2212]/g, '-')
+      .replace(/\s+/g, '')
+      .trim();
+    const POLICY_ROLE_FA = {
+      admin: 'مدیر سیستم',
+      hospital_president: 'رئیس بیمارستان',
+      hospital_manager: 'مدیر بیمارستان',
+      quality_manager: 'مسئول بهبود کیفیت',
+      accreditation_officer: 'کارشناس اعتباربخشی',
+      nursing_director: 'مدیر خدمات پرستاری (مترون)',
+      clinical_supervisor: 'سوپروایزر بالینی',
+      education_supervisor: 'سوپروایزر آموزشی',
+      infection_control_supervisor: 'سوپروایزر کنترل عفونت',
+      head_nurse: 'سرپرستار بخش',
+      staff_nurse: 'پرستار بخش',
+      patient_safety_officer: 'کارشناس ایمنی بیمار',
+      medical_equipment_officer: 'مسئول تجهیزات پزشکی',
+      environmental_health_officer: 'کارشناس بهداشت محیط',
+      occupational_health_officer: 'کارشناس بهداشت حرفه‌ای',
+      pharmacy_manager: 'مسئول داروخانه',
+      lab_manager: 'مسئول آزمایشگاه',
+      imaging_manager: 'مسئول تصویربرداری',
+      blood_bank_officer: 'مسئول بانک خون',
+      medical_records_manager: 'مسئول مدارک پزشکی',
+      it_manager: 'مسئول فناوری اطلاعات',
+      hr_manager: 'مسئول منابع انسانی',
+      finance_manager: 'مدیر مالی',
+      facilities_manager: 'مسئول تأسیسات و پشتیبانی',
+      disaster_manager: 'دبیر بحران و بلایا',
+    };
+    const findRealMeasure = (code) => {
+      const k = normCodeKey(code);
+      if (!k) return null;
+      const list = Array.isArray(window.ALL_ACCREDITATION_MEASURES) ? window.ALL_ACCREDITATION_MEASURES : [];
+      return list.find(m => normCodeKey(m.code) === k) || null;
+    };
+    const matchedMeasure = findRealMeasure(rawRequestedCode);
+    const docCode = matchedMeasure ? matchedMeasure.code : rawRequestedCode;
+    const isCodeInvalid = !rawRequestedCode || (Array.isArray(window.ALL_ACCREDITATION_MEASURES) && window.ALL_ACCREDITATION_MEASURES.length > 0 && !matchedMeasure);
     let docType = urlParams.get('type') || 'policy';
     if (docType === 'instruction') docType = 'procedure';
 
@@ -1095,11 +1137,31 @@
     }
 
     function initDocData() {
+      if (isCodeInvalid) {
+        const cfg = DOC_TYPES_CONFIG[docType] || DOC_TYPES_CONFIG.policy;
+        document.getElementById('headerTypeIcon').textContent = '⚠️';
+        document.getElementById('headerDocTypeTitle').textContent = 'خطا در شناسایی سنجه';
+        document.getElementById('headerMeasureCode').textContent = rawRequestedCode ? ('کد نامعتبر: ' + rawRequestedCode) : 'کد سنجه ارسال نشده';
+        document.getElementById('headerMeasureStmt').textContent = 'لطفاً یک سنجه معتبر از درخت سنجه‌ها یا نوار کناری انتخاب کنید.';
+        return;
+      }
       const localKey = 'hassan_doc_' + docType + '_' + docCode;
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem(localKey)); } catch(e){}
 
       const base = getStandardContentForType(docCode, docType);
+      if (matchedMeasure) {
+        const mTitle = matchedMeasure.title || matchedMeasure.statement || '';
+        const roleKey = String(matchedMeasure.responsible_role || '').trim();
+        const roleFa = POLICY_ROLE_FA[roleKey] || roleKey;
+        if (mTitle && (!base.title || base.title.includes('استقرار الزامات سنجه'))) {
+          base.title = (DOC_TYPES_CONFIG[docType]?.title || 'سند استاندارد') + ' — ' + mTitle;
+        }
+        if (roleFa) base.responsible = roleFa;
+        if (matchedMeasure.axis_title || matchedMeasure.section_title) {
+          base.dept = matchedMeasure.axis_title || matchedMeasure.section_title;
+        }
+      }
       Object.assign(docStore, base, saved || {});
 
       // انتصاب هوشمند پرسنل امضا در صورتی که خالی باشد
@@ -2257,9 +2319,31 @@
 
     // مقداردهی اولیه پس از بارگذاری صفحه
     window.addEventListener('DOMContentLoaded', async () => {
+      await checkAuthAndPermissions();
+      if (isCodeInvalid) {
+        initDocData();
+        const navCards = document.getElementById('navCardsContainer');
+        if (navCards) navCards.innerHTML = '';
+        const bodyEl = document.getElementById('policyBodyContent');
+        if (bodyEl) {
+          const safeCode = String(rawRequestedCode || '').replace(/[<>&"]/g, '');
+          bodyEl.innerHTML = `
+            <div style="max-width:640px;margin:40px auto;padding:28px;border-radius:16px;background:rgba(185,28,28,0.12);border:1px solid rgba(239,68,68,0.35);text-align:center;color:#f8fafc">
+              <div style="font-size:38px;margin-bottom:10px">⚠️</div>
+              <h3 style="margin:0 0 10px;font-size:18px;color:#fecaca">${safeCode ? ('کد سنجه «' + safeCode + '» در کتاب استانداردهای اعتباربخشی یافت نشد') : 'کد سنجه در نشانی صفحه مشخص نشده است'}</h3>
+              <p style="margin:0 0 18px;font-size:13.5px;line-height:1.9;color:#cbd5e1">
+                برای مشاهده یا تدوین خط‌مشی، روش اجرایی یا چک‌لیست هر سنجه، باید کد معتبر همان سنجه (مثلاً <code>الف-۱-۱-۱</code> یا <code>ب-۲-۱-۱</code>) در پارامتر <code>?code=...</code> ارسال شود.
+              </p>
+              <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+                <a href="/synapse/#measures" style="padding:9px 18px;border-radius:10px;background:#0d9488;color:#fff;text-decoration:none;font-weight:700;font-size:13px">بازگشت به درخت سنجه‌ها</a>
+                <a href="/synapse/#acc" style="padding:9px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.25);color:#fff;text-decoration:none;font-weight:700;font-size:13px">صفحه اصلی اعتباربخشی</a>
+              </div>
+            </div>`;
+        }
+        return;
+      }
       await loadHospitalSigners();
       initDocData();
-      await checkAuthAndPermissions();
       renderTabContent();
 
       // رویداد کلید درج نمونه استاندارد

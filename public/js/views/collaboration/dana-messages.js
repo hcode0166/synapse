@@ -90,9 +90,12 @@ function fillPeriodInputs(d){
   set('pd_from', d.start_date); set('pd_to', d.end_date);
 }
 async function savePeriod(){
+  const start_date=readJalaliDateInput('pd_from'), end_date=readJalaliDateInput('pd_to');
+  if(!start_date || !end_date) return;
+  if(typeof validateJalaliRange==='function' && !validateJalaliRange(start_date, end_date, 'بازه دوره اعتباربخشی')) return;
   try{
-    await API.saveAccreditationPeriod({title:($('pd_title').value||'').trim(), start_date:readJalaliDateInput('pd_from'),
-      end_date:readJalaliDateInput('pd_to'), note:($('pd_note').value||'').trim(), is_active:$('pd_active').value==='1'});
+    await API.saveAccreditationPeriod({title:($('pd_title').value||'').trim(), start_date,
+      end_date, note:($('pd_note').value||'').trim(), is_active:$('pd_active').value==='1'});
     toast('دوره‌ی اعتباربخشی ذخیره شد'); renderSettings();
   }catch(e){ toast(e.message,true); }
 }
