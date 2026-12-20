@@ -895,9 +895,10 @@ html[data-theme="dark"] .acd-start-top .acd-eyebrow { color: #fde68a; }
   background: var(--gb, #ffffff); border: 1px solid var(--bd, #dde5ef); cursor: pointer; transition: transform 0.15s, border-color 0.15s;
 }
 .acd-start-step:hover { transform: translateY(-2px); border-color: #0d9488; }
-.acd-st-num {
+.acd-start-step .acd-st-num {
   width: 28px; height: 28px; border-radius: 999px; flex-shrink: 0;
   display: inline-flex; align-items: center; justify-content: center;
+  line-height: 1; text-align: center; padding: 0;
   background: linear-gradient(135deg, #0f3b66, #0d9488); color: #ffffff; font-weight: 900; font-size: 13px;
 }
 .acd-start-step b { display: block; font-size: 13px; font-weight: 800; color: var(--th, #0f172a); margin-bottom: 2px; }
@@ -1064,4 +1065,19 @@ html[data-theme="light"] tr:nth-child(even) td {
   html[data-theme="light"] input,
   html[data-theme="light"] select,
   html[data-theme="light"] textarea { font-size: 16px !important; }
+}
+
+/* ===== اصلاح‌های داشبورد: کسر/درصد RTL، pill موتور هوشمند ===== */
+/* کسر کارت بزرگ: جزیرهٔ LTR تا «۰ / ۲۵۲» بصری درست دیده شود */
+.kpi-frac { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.kpi-frac-den { font-size: 1.1rem; font-weight: 600; color: var(--tm); margin-left: 2px; }
+/* درصد بزرگ: ٪ سمت چپ عدد و عدد سمت راست، مثل ردیف‌های محور */
+.pct-num { display: inline-flex; direction: ltr; unicode-bidi: isolate; align-items: baseline; }
+/* pill موتور هوشمند: متن بریده/کم‌رنگ نشود و زیر هالهٔ ::before نرود */
+.acc-decision-hd, .acc-decision-body { position: relative; z-index: 1; }
+.acc-decision-badge { max-width: 100%; white-space: normal; line-height: 1.7; }
+html[data-theme="light"] .acc-decision-badge {
+  background: #e6f4f1;
+  border: 1px solid #99e2d8;
+  color: #0f5132;
 }

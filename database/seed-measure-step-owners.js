@@ -25,9 +25,22 @@ function hasCol(table, col) {
   catch (e) { return false; }
 }
 
-function runMigration() {
+function runMigration(force) {
   if (!hasCol('accreditation_sections', 'step_owners')) {
     query('ALTER TABLE accreditation_sections ADD COLUMN step_owners TEXT');
+  } else if (!force) {
+    // حالت راستی‌آزمایی بوت (مهاجرت 083 همیشه اجرا می‌شود): اگر ستون پر است،
+    // JSON مرجع اصلاً خوانده نمی‌شود. اگر دیتابیس از اسنپ‌شاتی آمده باشد که
+    // ستون در آن خالی است ولی اجرای 083 قبلاً ثبت شده، همین‌جا تعمیر می‌شود.
+    const st = query(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN step_owners IS NULL OR TRIM(step_owners) IN ('', '[]') THEN 1 ELSE 0 END) AS empty_cnt,
+              SUM(CASE WHEN step_owners LIKE '%"%' THEN 1 ELSE 0 END) AS with_owner
+         FROM accreditation_sections WHERE level_type = 'measure'`).rows[0] || {};
+    if (Number(st.total) > 0 && Number(st.empty_cnt || 0) === 0 && Number(st.with_owner || 0) > 0) {
+      return { skipped: true, total: Number(st.total), with_owner: Number(st.with_owner) };
+    }
+    console.log(`[Seed StepOwners] ستون step_owners ناقص است (کل ${st.total || 0}، خالی ${st.empty_cnt || 0}) — سید دوباره اجرا می‌شود`);
   }
 
   const dataPath = path.join(__dirname, 'accreditation-standards-data.json');
@@ -64,4 +77,4 @@ function runMigration() {
 }
 
 module.exports = { runMigration };
-if (require.main === module) runMigration();
+if (require.main === module) runMigration(true);

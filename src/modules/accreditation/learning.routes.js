@@ -14,6 +14,7 @@ const {
   loadOverrides, headNurseWardsOf, codeCmp,
 } = require('../common');
 const { ROLE_AXES } = require('../../config/role-axes');
+const { ownersForMeasure, normalizeFa, ownerHit } = require('./step-owners-reference');
 
 const SEP = '\uf0a7';
 
@@ -102,32 +103,15 @@ function unique(list) {
   return [...new Set((list || []).filter(Boolean))];
 }
 
-function normalizeFa(value) {
-  return String(value == null ? '' : value)
-    .replace(/[\u064A\u0649]/g, 'ی')
-    .replace(/\u0643/g, 'ک')
-    .replace(/[\u200c\u200e\u200f]/g, ' ')
-    .replace(/[()\[\]{}«»"'،؛:.,\/\\\-–—_]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
-}
-
-function parseOwners(raw) {
-  if (Array.isArray(raw)) return raw.map(x => (x == null ? null : String(x)));
-  try {
-    const parsed = JSON.parse(raw || '[]');
-    return Array.isArray(parsed) ? parsed.map(x => (x == null ? null : String(x))) : [];
-  } catch (e) { return []; }
-}
-
 function splitDetail(text) {
   return String(text || '').split(SEP).map(x => x.trim()).filter(Boolean);
 }
 
 // گام‌ها هم‌طول آرایهٔ مالکان‌اند؛ هر بخش اضافه (معمولاً توضیح یا شرط احراز) مالک گام نیست.
 function splitSteps(measure) {
-  const owners = parseOwners(measure.step_owners);
+  // اگر ستون step_owners دیتابیس خالی باشد، مالکان از JSON مرجع کتاب خوانده
+  // می‌شوند تا «سنجه مرتبط» و برچسب «گام سمت شما» صفر/ناپدید نشوند.
+  const owners = ownersForMeasure(measure);
   const segments = splitDetail(measure.detail_text);
   const stepCount = owners.length ? Math.min(owners.length, segments.length) : segments.length;
   const steps = segments.slice(0, stepCount).map((text, i) => ({
@@ -245,18 +229,7 @@ function makeMatcher(user, wards) {
     if (n) teamKeys.add(n);
   });
 
-  function hit(key, owner) {
-    if (!key || !owner) return false;
-    if (key === owner) return true;
-    const asciiKey = /^[a-z0-9 ]+$/.test(key);
-    const asciiOwner = /^[a-z0-9 ]+$/.test(owner);
-    if (asciiKey || asciiOwner) {
-      const kt = key.split(' ').filter(Boolean);
-      const ot = owner.split(' ').filter(Boolean);
-      return kt.some(t => t.length >= 2 && ot.includes(t));
-    }
-    return key.length >= 4 && (key.includes(owner) || owner.includes(key));
-  }
+  const hit = ownerHit;
 
   return function match(owner) {
     const o = normalizeFa(owner);

@@ -123,7 +123,7 @@
   var DEMO_ROWS = [
     { r:'ریاست بیمارستان', u:'h3.mgmt1.kbif5' },
     { r:'مدیر اعتباربخشی', u:'h3.mgmt10.egcjj' },
-    { r:'مدیر کنترل کیفیت', u:'h3.mgmt2.eya3d' },
+    { r:'مدیر بهبود کیفیت', u:'h3.mgmt2.eya3d' },
     { r:'مدیر پرستاری', u:'h3.nursing_director' },
     { r:'مسئول ایمنی بیمار', u:'h3.patient_safety' },
     { r:'سوپروایزر کنترل عفونت', u:'h3.ic_supervisor' },

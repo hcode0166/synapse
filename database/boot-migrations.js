@@ -101,7 +101,7 @@ const BOOT_STEPS = [
   { name: '080_seed_measure_na', load: () => require('./seed-measure-na').runMigration },
   { name: '081_seed_measure_status_year', load: () => require('./seed-measure-status-year').runMigration },
   { name: '082_seed_eval_methods', load: () => require('./seed-eval-methods').runMigration },
-  { name: '083_seed_measure_step_owners', load: () => require('./seed-measure-step-owners').runMigration },
+  { name: '083_seed_measure_step_owners', always: true, load: () => require('./seed-measure-step-owners').runMigration },
   { name: '084_seed_measure_three_scores', load: () => require('./seed-measure-three-scores').runMigration },
   { name: '085_seed_role_hierarchy', load: () => require('./seed-role-hierarchy').runMigration },
   { name: '086_seed_tenure_and_editors', load: () => require('./seed-tenure-and-editors').runMigration },
@@ -160,6 +160,7 @@ const BOOT_STEPS = [
   { name: '139_seed_learning_progress', load: () => require('./seed-learning-progress').runMigration },
   { name: '140_seed_phase10_role_perms', load: () => require('./seed-phase10-role-perms').runMigration },
   { name: '141_seed_qa_fixes_phase11', load: () => require('./seed-qa-fixes-phase11').runMigration },
+  { name: '142_migrate_quality_role_title', load: () => require('./migrate-quality-role-title').runMigration },
 ];
 
 function ensureMigrationsTable() {
@@ -195,7 +196,9 @@ function runBootMigrations({ demoAllowed = false, force = false, onFailure = nul
       skipped++;
       continue;
     }
-    if (!forceAll && applied.has(step.name)) {
+    // گام‌های always در هر بوت راستی‌آزمایی می‌شوند (خودشان ارزان و idempotent‌اند)؛
+    // برای داده‌ای که ممکن است در اسنپ‌شات دیتابیس خالی مانده باشد ولی ثبت شده باشد.
+    if (!forceAll && !step.always && applied.has(step.name)) {
       skipped++;
       continue;
     }

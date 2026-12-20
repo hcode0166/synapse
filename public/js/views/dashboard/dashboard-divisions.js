@@ -107,10 +107,10 @@ function renderDash(){
         <span class="kpi-title">سنجه‌های تکمیل‌شده</span>
         <span class="kpi-icon">✓</span>
       </div>
-      <div class="kpi-value">${fa(st.f)} <span style="font-size:1.1rem;font-weight:600;color:var(--tm);margin-right:2px">/ ${fa(st.all||395)}</span></div>
+      <div class="kpi-value"><span class="kpi-frac" dir="ltr">${fa(st.f)} <span class="kpi-frac-den">/ ${fa(st.all||395)}</span></span></div>
       <div class="kpi-footer">
-        <span class="trend-badge trend-up">↑ ${fa(st.pct)}٪ انطباق</span>
-        <span>از کل ۳۹۵ سنجه</span>
+        <span class="trend-badge trend-up">↑ <span class="pct-num"><span>٪</span><span>${fa(st.pct)}</span></span> انطباق</span>
+        <span>از کل ${fa(st.all||395)} سنجهٔ مسیر سمت شما</span>
       </div>
       <div class="kpi-progress"><div class="kpi-progress-bar bar-ok" style="width:${st.pct}%"></div></div>
     </div>
@@ -120,7 +120,7 @@ function renderDash(){
         <span class="kpi-title">ایمنی بیمار ${help('safety')}</span>
         <span class="kpi-icon">⛨</span>
       </div>
-      <div class="kpi-value">${fa(sfPct)}٪</div>
+      <div class="kpi-value"><span class="pct-num"><span>٪</span><span>${fa(sfPct)}</span></span></div>
       <div class="kpi-footer">
         <span class="trend-badge trend-up">${fa(st.sfF)} از ${fa(st.sfT||121)}</span>
         <span>سنجه‌های الزامی</span>
@@ -133,7 +133,7 @@ function renderDash(){
         <span class="kpi-title">امتیاز وزنی و رتبه</span>
         <span class="kpi-icon">◈</span>
       </div>
-      <div class="kpi-value">${fa(st.wpct)}٪</div>
+      <div class="kpi-value"><span class="pct-num"><span>٪</span><span>${fa(st.wpct)}</span></span></div>
       <div class="kpi-footer">
         <span class="trend-badge ${st.wpct>=60?'trend-up':'trend-down'}">${rank}</span>
         <span style="color:${rc};font-weight:700">ارزش‌گذاری وزنی</span>
@@ -158,7 +158,7 @@ function renderDash(){
     <div class="chart g"><h4>◈ توزیع وضعیت سنجه‌ها</h4>
       <div class="donut">
         <div class="dring" style="background:conic-gradient(var(--ok) 0deg ${a1}deg,var(--wr) ${a1}deg ${a2}deg,var(--dn) ${a2}deg ${a3}deg,rgba(255,255,255,.09) ${a3}deg 360deg)">
-          <div class="dctr"><div class="dv">${fa(st.pct)}٪</div><div class="dl2">تطابق کامل</div></div></div>
+          <div class="dctr"><div class="dv"><span class="pct-num"><span>٪</span><span>${fa(st.pct)}</span></span></div><div class="dl2">تطابق کامل</div></div></div>
         <div class="leg">
           <div class="lg"><span class="dot" style="background:var(--ok)"></span>انطباق کامل<b>${fa(st.f)}</b></div>
           <div class="lg"><span class="dot" style="background:var(--wr)"></span>انطباق نسبی<b>${fa(st.p)}</b></div>
@@ -205,7 +205,7 @@ function renderDash(){
       <div class="gauge" style="--deg:${gdeg}deg">
         <div class="gtrack"></div><div class="gmask"></div>
         <div class="gneedle"></div><div class="gpin"></div>
-        <div class="gtext"><div class="gval" style="color:${rc}">${fa(st.wpct)}٪</div><div class="glabel">${rank}</div></div>
+        <div class="gtext"><div class="gval" style="color:${rc}"><span class="pct-num"><span>٪</span><span>${fa(st.wpct)}</span></span></div><div class="glabel">${rank}</div></div>
       </div>
     </div>
   </div>`;

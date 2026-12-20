@@ -369,10 +369,10 @@
       ]
     },
     "quality_control_manager": {
-      "title_fa": "مدیر کنترل کیفیت",
+      "title_fa": "مدیر بهبود کیفیت",
       "hierarchy_order": 60,
       "hierarchy_level": 1,
-      "description": "مدیر کنترل کیفیت در چارت بیمارستان",
+      "description": "مدیر بهبود کیفیت در چارت بیمارستان",
       "permissions": [
         "view_all_dashboards",
         "view_accreditation_full_tree",

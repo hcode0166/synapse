@@ -14,6 +14,17 @@ async function loadAccDecisionEngine() {
     const data = await API.smartDecisions();
     if (!data) { box.remove(); return; }
 
+    // عدد بنر = تعداد سنجه‌های مسیر همان سمت (از دادهٔ واقعی کاربر)، نه کل کتاب
+    let scopeCount = 0;
+    try {
+      if (typeof myAxes === 'function') {
+        scopeCount = myAxes().reduce((n, x) => n + ((x.ax && x.ax.measures) || []).length, 0);
+      }
+    } catch (e) { scopeCount = 0; }
+    const badgeText = scopeCount
+      ? `توصیه برخط بر اساس ${fa(scopeCount)} سنجهٔ مسیر سمت شما`
+      : 'توصیه برخط بر اساس سنجه‌های مسیر سمت شما';
+
     const top = data.topAction;
     const roadmap = data.roadmap || {};
     const measures = data.measuresAtRisk || [];
@@ -28,7 +39,7 @@ async function loadAccDecisionEngine() {
         </div>
         <div class="acc-decision-badge">
           <span>✨</span>
-          <span>توصیه برخط بر اساس ${fa(395)} سنجه ملی</span>
+          <span>${badgeText}</span>
         </div>
         <span class="acc-decision-chevron" aria-hidden="true">▾</span>
       </div>

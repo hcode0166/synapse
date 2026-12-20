@@ -357,7 +357,7 @@ const DUTIES = {
       page: 'measures', done: (ctx) => measuresTouchedInAxis(ctx, 'الف-6') > 0 },
   ],
 
-  // ============ مدیر کنترل کیفیت / بهبود کیفیت ============
+  // ============ مدیر بهبود کیفیت ============
   quality_control_manager: [
     { key: 'qc_measures', cadence: 'quarterly', title: 'پایش کلی وضعیت سنجه‌ها',
       desc: 'سنجه‌های «عدم انطباق» و «بررسی‌نشده» را در «سنجه‌ها» مرور و برای هرکدام مسئول و مهلت تعیین کنید.',
