@@ -1,0 +1,10 @@
+{
+  "source_note": "Counts from the Generation 6 national hospital accreditation standards guide (3 main axes, 18 sub-axes, 88 standards, 394 measures). Replace placeholder axis names and fill measures with the full book extraction on the new server.",
+  "counts": {"main_axes": 3, "sub_axes": 18, "standards": 88, "measures": 394},
+  "axes": [
+    {"id": "axis-1", "name_fa": "TODO from book", "sub_axes": []},
+    {"id": "axis-2", "name_fa": "TODO from book", "sub_axes": []},
+    {"id": "axis-3", "name_fa": "TODO from book", "sub_axes": []}
+  ],
+  "measures": []
+}

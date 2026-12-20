@@ -1,0 +1,55 @@
+{
+  "name": "synapse-unified-registry",
+  "version": 1,
+  "updated": "2026-12-20",
+  "purpose": "Single non-siloed source of truth linking Synapse roles, modules, totals definitions, Generation 6 baseline, test-data cleanup and fix phases. All MCP tools and reports must read from here instead of separate copies.",
+  "sources": [
+    "dastoor-eslah-jame-synapse-baraye-hoosh-masnooei-2026-12-13.md",
+    "gozaresh-jame-test-synapse-2026-12-13.md",
+    "gozaresh-nahayi-synapse-2026-12-13.md",
+    "gozaresh-takmili-momayezi-synapse-2026-12-13.md",
+    "README.md"
+  ],
+  "gen6_baseline": {"main_axes": 3, "sub_axes": 18, "standards": 88, "measures": 394, "note": "Replace placeholder names with full book extraction on the new server; see mcp-synapse/gen6-baseline.json"},
+  "synapse_counts": {"roles": 24, "modules": 61, "measures_in_system": 395, "quarters": {"Q1": 99, "Q2": 99, "Q3": 98, "Q4": 99}},
+  "totals_definitions": [
+    {"key": "book_total", "value": 394, "label_fa": "کل سنجه‌های کتاب نسل ۶", "status": "to_confirm_against_book_pdf"},
+    {"key": "system_total", "value": 395, "label_fa": "کل سنجه‌های ثبت‌شده در سامانه", "status": "observed_in_qa"},
+    {"key": "dashboard_denominator", "value": 378, "label_fa": "مخرج داشبورد مرکز (395 منهای 17 نامرتبط با بیمارستان عمومی)", "formula": "395 - 17 = 378", "status": "observed_in_qa"},
+    {"key": "hub_sections_sum", "value": 235, "label_fa": "مجموع بخش‌های هاب راهنما", "status": "mismatch_explained_in_dastoor_phase2"},
+    {"key": "role_learning_total", "value": 252, "label_fa": "مجموع آموزش نقش‌ها", "status": "mismatch_explained_in_dastoor_phase2"}
+  ],
+  "roles": [
+    {"name_fa": "مدیر سیستم", "verdict": "قبول"}, {"name_fa": "سواپرایزر کل", "verdict": "قبول مشروط"}, {"name_fa": "مسئول ایمنی بیمار", "verdict": "قبول مشروط"}, {"name_fa": "مسئول بهداشت محیط", "verdict": "قبول مشروط"}, {"name_fa": "مدیر بیمارستان", "verdict": "قبول مشروط"}, {"name_fa": "سرپرستار", "verdict": "قبول مشروط"}, {"name_fa": "ناظر کیفیت", "verdict": "قبول مشروط"}, {"name_fa": "مسئول مدارک پزشکی", "verdict": "قبول مشروط"}, {"name_fa": "مسئول تجهیزات پزشکی", "verdict": "قبول مشروط"}, {"name_fa": "مسئول دارویی", "verdict": "قبول مشروط"}, {"name_fa": "ارزیاب داخلی", "verdict": "قبول مشروط"}, {"name_fa": "مسئول آموزش", "verdict": "قبول مشروط"}, {"name_fa": "مسئول حراست", "verdict": "قبول مشروط"}, {"name_fa": "مسئول تغذیه", "verdict": "قبول مشروط"}, {"name_fa": "سرپرستار اورژانس", "verdict": "قبول مشروط"}, {"name_fa": "سرپرستار اتاق عمل", "verdict": "قبول مشروط"}, {"name_fa": "سرپرستار ICU", "verdict": "قبول مشروط"}, {"name_fa": "کارشناس بهداشت حرفه‌ای", "verdict": "قبول مشروط"}, {"name_fa": "مسئول رادیولوژی", "verdict": "قبول مشروط"}, {"name_fa": "مسئول آزمایشگاه", "verdict": "قبول مشروط"}, {"name_fa": "مسئول بانک خون", "verdict": "قبول مشروط"}, {"name_fa": "مسئول استریلیزاسیون", "verdict": "قبول مشروط"}, {"name_fa": "مسئول بهداشت دست", "verdict": "قبول مشروط"}, {"name_fa": "کارمند", "verdict": "قبول مشروط"}
+  ],
+  "modules_by_group": {
+    "workspace": ["dash", "duties", "inbox", "messages", "directives", "calendar", "activities", "tenures", "profile"],
+    "accreditation": ["acc", "measures", "reviewgaps", "documents", "doccodes", "knowledge", "reports", "checklists", "audits", "walkarounds", "satisfaction", "followup"],
+    "safety": ["errors", "fmea", "safesurgery", "medrecon", "waste", "infection", "patientfocus", "disaster", "occhealth"],
+    "operations": ["nursing", "headnurse", "staffshift", "shiftatt", "nsupervision", "pharmacy", "lab", "imaging", "blood", "maternal", "outpatient", "patientrights", "crm"],
+    "management": ["orgchart", "orgstructure", "management", "support", "committees", "processes", "programs", "training", "hrdev", "vendors", "finance", "education", "bsc", "indicators", "assets", "users", "settings", "guide"]
+  },
+  "test_data_cleanup": [
+    "تست خودارزیابی ۱", "تست پذیرش", "تست خطا", "کاربر تست سرپرست", "کاربر تست ارزیاب", "بیمارستان نمونه شماره یک", "بخش تست ICU", "سمت تست مسئول ایمنی", "گزارش تست", "خطای تست", "FMEA تست", "مدرک تست"
+  ],
+  "safety_rules": {
+    "test_naming": "Persian only, must contain تست, must not contain میوز",
+    "print_preview": "never open",
+    "sms": "never send",
+    "other_projects": "never modify",
+    "data_silo": "never create isolated copies; all tools read this registry",
+    "push_after_each_stage": true
+  },
+  "phases": [
+    {"id": 0, "name": "backup_and_test_env", "status": "not_started_on_live_system", "repo_prep": "done_mcp_and_registry"},
+    {"id": 1, "name": "identity_and_test_data", "status": "not_started"},
+    {"id": 2, "name": "single_source_definitions", "status": "in_progress_repo_stage"},
+    {"id": 3, "name": "measure_content", "status": "not_started"},
+    {"id": 4, "name": "forms_and_evidence", "status": "not_started"},
+    {"id": 5, "name": "calculations", "status": "not_started"},
+    {"id": 6, "name": "navigation", "status": "not_started"},
+    {"id": 7, "name": "ui_and_performance", "status": "not_started"},
+    {"id": 8, "name": "final_retest", "status": "not_started"}
+  ],
+  "coverage": {"verified_percent": 0, "note": "Live coverage vs 394 Gen6 measures is unmeasured until MCP connects to deployed Synapse on the new server"}
+}
