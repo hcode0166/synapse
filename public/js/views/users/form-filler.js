@@ -46,6 +46,7 @@ async function renderFormFiller(paramSlug) {
       container: 'formEngineContainer',
       schema: (formDef.version && formDef.version.schema) || formDef.current_schema || formDef.schema,
       uiSchema: (formDef.version && formDef.version.ui_schema) || formDef.current_ui_schema || {},
+      showActions: false,
       onSubmit: async (data) => {
         try {
           // قرارداد بدنه: اسکیما روی خودِ داده اعتبارسنجی می‌شود (نه روی {data:{...}}).
@@ -62,8 +63,7 @@ async function renderFormFiller(paramSlug) {
 
     // Wire up save button
     document.getElementById('formEngineSubmit').onclick = () => {
-      const data = window.currentFormEngine.getData();
-      window.currentFormEngine.onSubmit(data);
+      window.currentFormEngine.handleSubmit();
     };
 
   } catch (err) {

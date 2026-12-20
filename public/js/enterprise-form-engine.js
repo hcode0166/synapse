@@ -15,6 +15,7 @@
       this.fieldRules = config.fieldRules || {};
       this.formData = Object.assign({}, config.initialData || {});
       this.onSubmit = config.onSubmit || (() => {});
+      this.showActions = config.showActions !== false;
       this.elements = {};
     }
 
@@ -59,7 +60,7 @@
         </button>
       `;
 
-      formEl.appendChild(actionRow);
+      if (this.showActions) formEl.appendChild(actionRow);
 
       formEl.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -99,12 +100,12 @@
         inputEl = document.createElement('textarea');
         inputEl.className = 'ef-textarea';
         inputEl.rows = 3;
-        inputEl.value = this.formData[name] || '';
+        inputEl.value = this.formData[name] ?? '';
       } else {
         inputEl = document.createElement('input');
-        inputEl.type = def.type === 'number' ? 'number' : 'text';
+        inputEl.type = (def.type === 'number' || def.type === 'integer') ? 'number' : 'text';
         inputEl.className = 'ef-input';
-        inputEl.value = this.formData[name] || '';
+        inputEl.value = this.formData[name] ?? '';
       }
 
       inputEl.name = name;
@@ -143,17 +144,48 @@
       }
     }
 
+    isFieldVisible(name) {
+      const def = (this.schema.properties || {})[name];
+      if (!def || !def.show_if) return true;
+      return this.formData[def.show_if.field] === def.show_if.equals;
+    }
+
+    getData() {
+      const properties = this.schema.properties || {};
+      const data = Object.assign({}, this.formData);
+      for (const [name, def] of Object.entries(properties)) {
+        const el = document.getElementById(`ef-input-${name}`);
+        if (!el) continue;
+        if (def.type === 'boolean' || el.type === 'checkbox') {
+          data[name] = !!el.checked;
+        } else if (def.type === 'number' || def.type === 'integer') {
+          if (el.value === '' || el.value == null) {
+            delete data[name];
+          } else {
+            const num = def.type === 'integer' ? parseInt(el.value, 10) : Number(el.value);
+            data[name] = Number.isNaN(num) ? el.value : num;
+          }
+        } else {
+          data[name] = el.value;
+        }
+      }
+      this.formData = Object.assign({}, data);
+      return data;
+    }
+
     handleSubmit() {
-      // بررسی فیلدهای الزامی
+      const data = this.getData();
+      // بررسی فیلدهای الزامی (فیلد مخفی با show_if الزامی نیست؛ ۰ و false معتبرند)
       const required = this.schema.required || [];
       for (const reqField of required) {
-        const val = this.formData[reqField];
+        if (!this.isFieldVisible(reqField)) continue;
+        const val = data[reqField];
         if (val === undefined || val === null || val === '') {
           alert(`لطفاً فیلد الزامی «${this.schema.properties[reqField]?.title || reqField}» را تکمیل فرمایید.`);
           return;
         }
       }
-      this.onSubmit(this.formData);
+      this.onSubmit(data);
     }
 
     esc(str) {
