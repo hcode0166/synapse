@@ -947,3 +947,121 @@ html[data-theme="dark"] .acd-start-top .acd-eyebrow { color: #fde68a; }
 @media print {
   .syn-theme-fab, .gen6-exec-actions, .gen6-gov-cta, .acd-start-card, .acd-tabs-bar { display: none !important; }
 }
+
+/* ===== تم آرام و خوانا (اصلاح چشم‌نواز) =====
+   پس‌زمینه یکدست و ملایم، متن تیره‌تر و درشت‌تر، حذف برق/تابش/انیمیشن پس‌زمینه */
+html[data-theme="light"] {
+  --bg-primary: #edf1f6;
+  --bg-tertiary: #e6ecf3;
+  --em9: #edf1f6;
+  --td: #475569;
+  --text-muted: #475569;
+  --tm: #1e293b;
+  --text-secondary: #1e293b;
+  --bd: #cbd5e1;
+  --bds: #94a3b8;
+  --border-subtle: #d7e0ea;
+  --border-normal: #c3d0df;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 2px 8px rgba(15, 23, 42, 0.07);
+  --shadow-lg: 0 6px 18px rgba(15, 23, 42, 0.09);
+  --shine-i: 0;
+  --glow-i: 0;
+}
+html[data-theme="light"] body {
+  background: #edf1f6 !important;
+  background-image: none !important;
+  color: #0f172a !important;
+  font-size: 16px;
+  line-height: 1.85;
+  -webkit-font-smoothing: antialiased;
+}
+html[data-theme="light"] p,
+html[data-theme="light"] li,
+html[data-theme="light"] td,
+html[data-theme="light"] label {
+  line-height: 1.9;
+}
+html[data-theme="light"] small,
+html[data-theme="light"] .muted,
+html[data-theme="light"] .hint,
+html[data-theme="light"] .desc {
+  color: #475569 !important;
+}
+/* حذف افکت‌های آزاردهنده: برق کارت، تابش، شیشه‌ای، انیمیشن پس‌زمینه */
+html[data-theme="light"] *,
+html[data-theme="light"] *::before,
+html[data-theme="light"] *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  text-shadow: none !important;
+}
+html[data-theme="light"] .bgt-stage,
+html[data-theme="light"] #bgt-stage,
+html[data-theme="light"] .bgfx,
+html[data-theme="light"] .lglow,
+html[data-theme="light"] .shine,
+html[data-theme="light"] .glow {
+  display: none !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme="light"] * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.12s !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* کارت‌ها: سفید ساده با مرز مشخص، بدون گرادیان */
+html[data-theme="light"] .g,
+html[data-theme="light"] .card,
+html[data-theme="light"] .lcard,
+html[data-theme="light"] .pfcard,
+html[data-theme="light"] .lhero,
+html[data-theme="light"] .secard,
+html[data-theme="light"] .hub-card,
+html[data-theme="light"] .stat-card,
+html[data-theme="light"] .kpi-card,
+html[data-theme="light"] .panel {
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+}
+/* دکمه اصلی: آبی تیره یکدست و خوانا */
+html[data-theme="light"] .btn-primary,
+html[data-theme="light"] button.primary,
+html[data-theme="light"] .bp {
+  background: #0f3b66 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border: 1px solid #0f3b66 !important;
+  box-shadow: none !important;
+}
+/* ورودی‌ها: مرز واضح، فونت درشت، فوکوس مشخص */
+html[data-theme="light"] input,
+html[data-theme="light"] select,
+html[data-theme="light"] textarea {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #94a3b8 !important;
+  font-size: 16px;
+}
+html[data-theme="light"] :focus-visible {
+  outline: 3px solid #0284c7 !important;
+  outline-offset: 2px !important;
+}
+/* جدول‌ها خواناتر */
+html[data-theme="light"] th {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+html[data-theme="light"] tr:nth-child(even) td {
+  background: #f8fafc !important;
+}
+@media (max-width: 640px) {
+  html[data-theme="light"] body { font-size: 15.5px; }
+  html[data-theme="light"] input,
+  html[data-theme="light"] select,
+  html[data-theme="light"] textarea { font-size: 16px !important; }
+}

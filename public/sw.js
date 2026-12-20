@@ -1,7 +1,7 @@
 'use strict';
 // Service Worker حداقلی PWA — نسخه باندل‌شده (Phase 9)
 // فقط پوسته و فایل‌های استاتیک باندل‌شده را کش می‌کند؛ API هرگز کش نمی‌شود.
-const CACHE = 'hosp-v40-phase11-qa';
+const CACHE = 'hosp-v41-calm-theme';
 const SHELL = [
   '/synapse/',
   '/synapse/index.html',
