@@ -6,7 +6,7 @@
 const { db } = require('../src/config/database-sqlite');
 const crypto = require('crypto');
 
-const DEMO = 'dd43b5de-bd17-4245-8dbf-246de3db401d';
+const DEMO = require('./seed-helpers').resolveSeedHospitalId('dd43b5de-bd17-4245-8dbf-246de3db401d');
 
 // [generic_fa, generic_en, form, strength, flags{v,e,ha,lasa,ref,nar,cyto}, storage_note, note]
 const DRUGS = [

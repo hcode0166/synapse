@@ -22,6 +22,9 @@ const DEMO_HOSPITAL = 'dd43b5de-bd17-4245-8dbf-246de3db401d';
 const uid = () => crypto.randomUUID();
 
 function runMigration() {
+  // دادهٔ نمونه فقط برای همان بیمارستان دمویی است؛ روی دیتابیس تازهٔ واقعی
+  // نباید نمونه ساخته شود و درج با شناسهٔ ناموجود هم خطای کلید خارجی می‌دهد.
+  if (!require('./seed-helpers').seedHospitalExists(DEMO_HOSPITAL)) return;
   console.log('[Enrichment] Starting comprehensive hospital management data enrichment...');
 
   // =========================================================================

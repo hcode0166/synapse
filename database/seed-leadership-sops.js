@@ -54,6 +54,7 @@ const LEADERSHIP_SOPS = [
 ];
 
 function runMigration() {
+  require('./seed-helpers').ensureColumn('controlled_documents', 'review_date', 'TEXT');
   console.log('[Seed Leadership SOPs] Starting migration...');
   const hospitals = db.prepare("SELECT id FROM hospitals WHERE is_active = 1").all();
   if (!hospitals.length) {

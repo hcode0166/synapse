@@ -117,6 +117,7 @@ const LEADERSHIP_POLICIES = [
 ];
 
 function runSeed() {
+  require('./seed-helpers').ensureColumn('controlled_documents', 'is_example', 'INTEGER DEFAULT 0');
   console.log('[Seed Leadership Policies] Starting...');
   // دریافت بیمارستان فعال (بیمارستان شماره یک نمونه)
   const hospitals = db.prepare('SELECT id, name FROM hospitals ORDER BY created_at ASC').all();

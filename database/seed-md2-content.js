@@ -4,7 +4,7 @@
 const { db } = require('../src/config/database-sqlite');
 const crypto = require('crypto');
 
-const DEMO = 'dd43b5de-bd17-4245-8dbf-246de3db401d';
+const DEMO = require('./seed-helpers').resolveSeedHospitalId('dd43b5de-bd17-4245-8dbf-246de3db401d');
 const uid = () => crypto.randomUUID();
 
 const DOCS = [

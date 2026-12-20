@@ -16,6 +16,9 @@ function count(table) {
 }
 
 function runMigration() {
+  // دادهٔ نمونه فقط برای همان بیمارستان دمویی است؛ روی دیتابیس تازهٔ واقعی
+  // نباید نمونه ساخته شود و درج با شناسهٔ ناموجود هم خطای کلید خارجی می‌دهد.
+  if (!require('./seed-helpers').seedHospitalExists(DEMO_HOSPITAL)) return;
   // vendors — حداقل ۳ ردیف نمونه برای دموی اصلی
   try {
     const c = count('vendors');

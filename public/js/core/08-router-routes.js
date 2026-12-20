@@ -253,6 +253,7 @@ function gsDraw(r, q){
   const box = $('gsres'); if(!box) return;
   __gsItems = []; __gsActive = -1;
   let html = '';
+  let navHits = 0;
   try{
     const nq = String(q || '').trim();
     const hits = [];
@@ -266,6 +267,7 @@ function gsDraw(r, q){
       if(Array.isArray(NAV_GROUPS)) for(const g of NAV_GROUPS) for(const it of (g.items || [])) consider(it);
       if(typeof HUB_CARDS === 'object' && HUB_CARDS) for(const gk of ['accreditation','quality','org']) for(const it of (HUB_CARDS[gk] || [])) consider(it);
     }
+    navHits = hits.length;
     if(hits.length){
       html += `<div class="gs-grp"><span>🧭 رفتن به صفحه</span><i>${fa(hits.length)}</i></div>`;
       for(const it of hits){
@@ -288,7 +290,7 @@ function gsDraw(r, q){
     if(i < 0) return esc(s);
     return esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length));
   };
-  html += `<div class="gs-head">${fa(r.total)} نتیجه برای «${esc(q)}»</div>`;
+  html += `<div class="gs-head">${fa((r.total||0)+navHits)} نتیجه برای «${esc(q)}»</div>`;
   for(const g of (r.groups || [])){
     html += `<div class="gs-grp"><span>${g.icon} ${esc(g.fa)}</span><i>${fa(g.items.length)}</i></div>`;
     for(const it of g.items){
