@@ -11,7 +11,7 @@ const path = require('path');
 
 const { db, query } = require('../src/config/database-sqlite');
 const { ROLE_AXES, axisCodeOf } = require('../src/config/role-axes');
-const { runBootMigrations } = require('../database/boot-migrations');
+const { runBootMigrations, BOOT_STEPS } = require('../database/boot-migrations');
 const { getPersonaForRole } = require('../src/modules/assistant/persona.registry');
 const gen6Scoring = require('../src/services/gen6-scoring');
 const { getSmartDecisions, ROLE_ACCREDITATION_MAP } = require('../src/services/decision-engine');
@@ -39,7 +39,8 @@ describe('Phase 1 & 2: Backup compatibility, cached boot migrations & clean role
   it('boot-migrations skips all recorded migrations rapidly', () => {
     const res = runBootMigrations({ demoAllowed: false });
     assert.equal(res.failed, 0);
-    assert.equal(res.ran, 0);
+    // گام‌های always در هر بوت خودشان را راستی‌آزمایی می‌کنند؛ بقیه باید رد شوند.
+    assert.equal(res.ran, BOOT_STEPS.filter((s) => s.always).length);
     assert.ok(res.skipped >= 130, `expected >=130 skipped, got ${res.skipped}`);
   });
 

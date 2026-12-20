@@ -11,7 +11,7 @@ from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
-mcp = FastMCP("synapse")
+mcp = FastMCP("synapse", host=os.environ.get("MCP_HOST", "127.0.0.1"), port=int(os.environ.get("MCP_PORT", "8765")))
 BASE_URL = os.environ.get("SYNAPSE_BASE_URL", "").rstrip("/")
 TOKEN = os.environ.get("SYNAPSE_API_TOKEN", "")
 ALLOW_WRITES = os.environ.get("MCP_ALLOW_WRITES", "0") == "1"
@@ -113,4 +113,4 @@ def synapse_backup_status() -> dict:
 
 
 if __name__ == "__main__":
-    mcp.run(transport="streamable-http", host=os.environ.get("MCP_HOST", "127.0.0.1"), port=int(os.environ.get("MCP_PORT", "8765")))
+    mcp.run(transport="streamable-http")

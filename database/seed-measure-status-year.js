@@ -123,11 +123,16 @@ function runMigration() {
       db.prepare(newDdl).run();
 
       // کپیِ همه‌ی ستون‌های موجود + ستون تازه‌ی year
-      db.prepare(`INSERT INTO ${NEW_TABLE} (${colList}, "year")
-        SELECT ${colList},
-               COALESCE((SELECT CAST(p.start_year AS TEXT) FROM accreditation_periods p
+      // ستون start_year روی accreditation_periods را seed-guide-timeline می‌سازد که
+      // در زنجیرهٔ بوت بعد از این گام است؛ روی دیتابیس تازه آن ستون هنوز نیست و ارجاع
+      // به آن کل مهاجرت را می‌انداخت. اگر نبود، سال جاری شمسی ملاک است.
+      const yearExpr = hasCol('accreditation_periods', 'start_year')
+        ? `COALESCE((SELECT CAST(p.start_year AS TEXT) FROM accreditation_periods p
                           WHERE p.hospital_id = ms.hospital_id AND p.is_active = 1
-                            AND p.start_year IS NOT NULL LIMIT 1), ?)
+                            AND p.start_year IS NOT NULL LIMIT 1), ?)`
+        : '?';
+      db.prepare(`INSERT INTO ${NEW_TABLE} (${colList}, "year")
+        SELECT ${colList}, ${yearExpr}
           FROM measure_status ms`).run(nowY);
 
       // محافظ ۱ — هیچ ستونی نباید گم شود (این همان تله‌ای است که نسخه‌ی قبلی داشت)
@@ -156,6 +161,9 @@ function runMigration() {
     }
   } catch (err) {
     console.error('[Seed MeasureYear] failed — بدون تغییر ماند (rollback):', err.message);
+    // خطا باید بالا بیاید تا boot-migrations این گام را «اجرا شده» ثبت نکند؛
+    // بلعیدن خطا یعنی ستون year هرگز ساخته نمی‌شود و بوت‌های بعد هم رد می‌شوند.
+    throw err;
   }
 }
 

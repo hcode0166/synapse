@@ -2,10 +2,11 @@
 // جدول گزارشات تحلیل شکاف
 
 const Database = require('better-sqlite3');
-const path = require('path');
+// مسیر از src/config/paths.js — نه path.join(__dirname,'hospital.db')؛
+// مسیر ثابت یعنی با DATA_DIR جداول در فایل دیگری ساخته می‌شدند و اپ آن‌ها را نمی‌دید.
+const { dbPath } = require('../src/config/paths');
 
 function runMigration() {
-  const dbPath = path.join(__dirname, 'hospital.db');
   const db = new Database(dbPath);
 
   console.log('[GapAnalysis] Creating gap analysis table...');

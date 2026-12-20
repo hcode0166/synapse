@@ -63,7 +63,8 @@ function evaluatePolicy(user, resource, action, context = {}) {
     `${domain}:${resDash}:*`
   ];
 
-  // ۴. بررسی مجوز در جداول RBAC
+  // ۴. بررسی مجوز در جداول RBAC — هر خطای دیتابیس یعنی رد (Fail-Closed)، نه استثنا
+  try {
   const placeholders = candidateRoles.map(() => '?').join(',');
   const userRoles = db.prepare(`SELECT id, code FROM roles WHERE code IN (${placeholders})`).all(...candidateRoles);
   if (!userRoles || userRoles.length === 0) {
@@ -129,6 +130,10 @@ function evaluatePolicy(user, resource, action, context = {}) {
   }
 
   return { allowed: true, permissionKey: permKeys[0] };
+  } catch (e) {
+    console.error('[PolicyEngine] DB error, denying (fail-closed):', e.message);
+    return { allowed: false, reason: 'خطای بررسی دسترسی؛ دسترسی رد شد', permissionKey: permKeys[0] };
+  }
 }
 
 /**
@@ -149,6 +154,7 @@ function getUserPermissionSet(user) {
   const candidateRoles = ROLE_ALIASES[roleCode] || [roleCode];
   const placeholders = candidateRoles.map(() => '?').join(',');
 
+  try {
   const roles = db.prepare(`SELECT id FROM roles WHERE code IN (${placeholders})`).all(...candidateRoles);
   if (!roles || roles.length === 0) return [];
 
@@ -195,6 +201,13 @@ function getUserPermissionSet(user) {
   }
 
   return Array.from(new Set(perms));
+  } catch (e) {
+    console.error('[PolicyEngine] DB error in getUserPermissionSet, returning empty:', e.message);
+    if (Array.isArray(user.permissions) && user.permissions.length) {
+      return Array.from(new Set(user.permissions));
+    }
+    return [];
+  }
 }
 
 module.exports = {

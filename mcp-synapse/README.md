@@ -17,7 +17,7 @@ Give Gemini (Chat/Task, Neon High) a stable MCP connector to the Synapse accredi
 - Never send SMS.
 - Read-only by default; writes require MCP_ALLOW_WRITES=1 and a backup note.
 - No changes to other projects on the same server.
-- Push to GitHub after every development stage and report link + commit.
+- Cycle: Muse tests, Gemini/Helium fix, Muse retests on server, push to GitHub only if retest passes.
 
 ## Run on the new server
 1. Clone this repository.

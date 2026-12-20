@@ -99,7 +99,10 @@ const BOOT_STEPS = [
   { name: '078_seed_repair_measure_text', load: () => require('./seed-repair-measure-text').runMigration },
   { name: '079_migrate_roles', load: () => require('./migrate-roles').runMigration },
   { name: '080_seed_measure_na', load: () => require('./seed-measure-na').runMigration },
-  { name: '081_seed_measure_status_year', load: () => require('./seed-measure-status-year').runMigration },
+  // always: این مهاجرت یک بار خطا را بلعیده و «اجرا شده» ثبت شده بود، در حالی که ستون
+  // year ساخته نشده بود و دیگر هرگز دوباره تلاش نمی‌شد (تست دیتابیس تازه ۲۰۲۶-۱۲-۲۱).
+  // خودش ارزان و idempotent است (PRAGMA و خروج فوری اگر year هست).
+  { name: '081_seed_measure_status_year', always: true, load: () => require('./seed-measure-status-year').runMigration },
   { name: '082_seed_eval_methods', load: () => require('./seed-eval-methods').runMigration },
   { name: '083_seed_measure_step_owners', always: true, load: () => require('./seed-measure-step-owners').runMigration },
   { name: '084_seed_measure_three_scores', load: () => require('./seed-measure-three-scores').runMigration },
@@ -125,10 +128,12 @@ const BOOT_STEPS = [
   { name: '104_seed_occhealth_shift_sample', load: () => require('./seed-occhealth-shift-sample').runMigration },
   { name: '105_seed_finance_pf_sample', load: () => require('./seed-finance-pf-sample').runMigration },
   { name: '106_seed_education_gap10_sample', load: () => require('./seed-education-gap10-sample').runMigration },
-  { name: '107_seed_copilot_tables', load: () => require('./seed-copilot-tables').runMigration },
-  { name: '108_seed_clinical_modules', load: () => require('./seed-clinical-modules').runMigration },
+  // always برای ۱۰۷/۱۰۸/۱۱۰: مسیر دیتابیسشان ثابت بود و با DATA_DIR جداول در فایل
+  // دیگری ساخته و «اجرا شده» ثبت شده بودند؛ اجرای دوباره ارزان و idempotent است.
+  { name: '107_seed_copilot_tables', always: true, load: () => require('./seed-copilot-tables').runMigration },
+  { name: '108_seed_clinical_modules', always: true, load: () => require('./seed-clinical-modules').runMigration },
   { name: '109_migrate_clinical_crm', load: () => require('./migrate-clinical-crm').runMigration },
-  { name: '110_seed_gap_analysis', load: () => require('./seed-gap-analysis').runMigration },
+  { name: '110_seed_gap_analysis', always: true, load: () => require('./seed-gap-analysis').runMigration },
   { name: '111_seed_leadership_instructions', load: () => require('./seed-leadership-instructions').runSeed },
   { name: '112_seed_clinical_accreditation_instructions', load: () => require('./seed-clinical-accreditation-instructions').runSeed },
   { name: '113_seed_emergency_surgery_clinical_instructions', load: () => require('./seed-emergency-surgery-clinical-instructions').runSeed },
