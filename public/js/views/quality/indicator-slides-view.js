@@ -446,7 +446,7 @@ function renderSlidePlayer(slide, list) {
   const idx = list.indexOf(slide);
   const total = list.length;
   const theme = ISLIDE_THEMES[slide.section_id] || { primary: '#38bdf8', secondary: '#f59e0b', bg: 'rgba(56,189,248,0.08)', border: '#0284c7' };
-  const canEdit = hasPerm('manage_indicators') || hasPerm('manage_indicator_slides') || hasPerm('manage_bsc') || (S.user && ['admin', 'nursing_director', 'hospital_president', 'quality_control_manager'].includes(S.user.role_code));
+  const canEdit = hasPerm('manage_indicators') || hasPerm('manage_indicator_slides') || hasPerm('manage_bsc') || (S.user && ['admin', 'nursing_director', 'hospital_president', 'quality_control_manager'].includes(canonicalRoleCode(S.user.role_code)));
   const accred = getAccreditationStandardForSlide(slide);
   const metrics = calculateSlideMetrics(slide);
 

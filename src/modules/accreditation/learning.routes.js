@@ -14,6 +14,7 @@ const {
   loadOverrides, headNurseWardsOf, codeCmp,
 } = require('../common');
 const { ROLE_AXES } = require('../../config/role-axes');
+const { canonicalRole, codesForCanonical } = require('../../config/role-registry');
 const { ownersForMeasure, normalizeFa, ownerHit } = require('./step-owners-reference');
 
 const SEP = '\uf0a7';
@@ -103,6 +104,13 @@ function unique(list) {
   return [...new Set((list || []).filter(Boolean))];
 }
 
+// کد مستعار نقش باید همان دامنهٔ آموزشی و برچسب‌های سمتِ کد اصلی را بگیرد؛
+// وگرنه مثلاً مسئول ایمنی بیمار با کد مستعار محور اضافه و برچسب «گام سمت شما»
+// را از دست می‌دهد، در حالی که با کد اصلی هر دو را دارد.
+function learningRoleCode(user) {
+  return canonicalRole(user && user.role_code) || (user && user.role_code);
+}
+
 function splitDetail(text) {
   return String(text || '').split(SEP).map(x => x.trim()).filter(Boolean);
 }
@@ -135,9 +143,12 @@ function wardInfoOf(user) {
 }
 
 function axesOfRole(roleCode) {
+  // responsible_role سنجه ممکن است با کد اصلی یا مستعار ذخیره شده باشد؛ هر دو شکل خوانده شود.
+  const canonical = canonicalRole(roleCode);
+  const codes = canonical ? codesForCanonical(canonical) : [roleCode];
   const rows = query(
-    "SELECT code FROM accreditation_sections WHERE level_type = 'measure' AND responsible_role = ?",
-    [roleCode]
+    `SELECT code FROM accreditation_sections WHERE level_type = 'measure' AND responsible_role IN (${codes.map(() => '?').join(',')})`,
+    codes
   ).rows;
   return unique(rows.map(r => axisCodeOf(r.code)));
 }
@@ -163,9 +174,9 @@ function learningScope(user, wards) {
   const sources = {};
   for (const code of base) sources[code] = 'role';
 
-  const known = Object.prototype.hasOwnProperty.call(ROLE_AXES, user.role_code);
+  const known = Object.prototype.hasOwnProperty.call(ROLE_AXES, learningRoleCode(user));
   const fallback = known ? [] : axesOfRole(user.role_code);
-  for (const code of (LEARNING_EXTRA_AXES[user.role_code] || []).concat(fallback)) {
+  for (const code of (LEARNING_EXTRA_AXES[learningRoleCode(user)] || []).concat(fallback)) {
     if (!sources[code]) sources[code] = 'role-extra';
   }
 
@@ -217,13 +228,13 @@ function makeMatcher(user, wards) {
     }
   }
 
-  const roleAliases = (ROLE_OWNER_ALIASES[user.role_code] || []).slice();
+  const roleAliases = (ROLE_OWNER_ALIASES[learningRoleCode(user)] || []).slice();
   roleAliases.forEach(x => {
     const n = normalizeFa(x);
     if (n) roleKeys.add(n);
   });
 
-  const teamAliases = (TEAM_OWNER_ALIASES[user.role_code] || []).slice();
+  const teamAliases = (TEAM_OWNER_ALIASES[learningRoleCode(user)] || []).slice();
   teamAliases.forEach(x => {
     const n = normalizeFa(x);
     if (n) teamKeys.add(n);

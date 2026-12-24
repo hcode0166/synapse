@@ -17,6 +17,7 @@ const LRN = {
   lessonError: null,
   stage: 0,
   filters: { q: '', axis: 'all', status: 'all', related: false, safety: false },
+  filtersUserKey: '',
   searchTimer: null,
   noteTimer: null,
   reader: null,
@@ -251,7 +252,17 @@ function lrnMeasureRelated(m) {
   return (m.unit_steps || 0) + (m.role_steps || 0) + (m.team_steps || 0);
 }
 
+// فیلتر/جست‌وجوی آموزش مال همان سمت است؛ با تعویض سمت پاک می‌شود تا وضعیت سمت قبلی نشت نکند
+function lrnSyncFilterOwner() {
+  const key = lrnUserKey();
+  if (LRN.filtersUserKey !== key) {
+    LRN.filtersUserKey = key;
+    LRN.filters = { q: '', axis: 'all', status: 'all', related: false, safety: false };
+  }
+}
+
 function lrnFilteredChapters() {
+  lrnSyncFilterOwner();
   if (!LRN.path) return [];
   const q = lrnNorm(LRN.filters.q);
   const axisFilter = LRN.filters.axis;
@@ -370,6 +381,7 @@ function lrnReload() {
 }
 
 function lrnCatalogHtml() {
+  lrnSyncFilterOwner();
   const p = LRN.path;
   const u = p.user || {};
   const st = lrnStats();

@@ -134,17 +134,32 @@ router.use('/followup', authRequired, requireFeature('patient_followup'));
 // ===== Dashboard =====
 router.get('/dashboard', authRequired, hospitalScope, (req, res) => {
   try {
-    const accredStats = query(`SELECT
-      SUM(CASE WHEN ms.status = 'full_compliant' THEN 1 ELSE 0 END) as full_compliant,
-      SUM(CASE WHEN ms.status = 'partial' THEN 1 ELSE 0 END) as partial,
-      SUM(CASE WHEN ms.status = 'non_compliant' THEN 1 ELSE 0 END) as non_compliant,
-      SUM(CASE WHEN ms.status IS NULL OR ms.status = 'not_reviewed' THEN 1 ELSE 0 END) as not_reviewed,
-      SUM(CASE WHEN ms.status = 'not_applicable' THEN 1 ELSE 0 END) as not_applicable,
-      -- سنجه‌ی غیرقابل ارزیابی در total نمی‌آید: مخرجِ درصد آمادگی باید فقط
-      -- سنجه‌هایی باشد که این مرکز واقعاً می‌تواند رویشان ارزیابی شود.
-      SUM(CASE WHEN ms.status = 'not_applicable' THEN 0 ELSE 1 END) as total
-      FROM accreditation_sections m LEFT JOIN measure_status ms ON ms.measure_id = m.id AND ms.hospital_id = ? AND ms.year = ?
-      WHERE m.level_type = 'measure'`, [req.hospitalId, statusYear(req)]).rows[0];
+    const yr = statusYear(req);
+    const allMeasures = query(`SELECT m.id, m.code, ms.status
+      FROM accreditation_sections m
+      LEFT JOIN measure_status ms ON ms.measure_id = m.id AND ms.hospital_id = ? AND ms.year = ?
+      WHERE m.level_type = 'measure'`, [req.hospitalId, yr]).rows;
+
+    const scope = scopeFor(req.user.role_code, req.user.permissions);
+    const overrides = loadOverrides(req.user.id);
+    const countRows = (rows) => {
+      let full_compliant = 0, partial = 0, non_compliant = 0, not_reviewed = 0, not_applicable = 0, total = 0;
+      for (const r of rows) {
+        if (r.status === 'not_applicable') { not_applicable++; continue; }
+        total++;
+        if (r.status === 'full_compliant') full_compliant++;
+        else if (r.status === 'partial') partial++;
+        else if (r.status === 'non_compliant') non_compliant++;
+        else not_reviewed++;
+      }
+      return { full_compliant, partial, non_compliant, not_reviewed, not_applicable, total };
+    };
+
+    const hospitalAccredStats = countRows(allMeasures);
+    const scopedMeasures = scope === '*'
+      ? allMeasures
+      : allMeasures.filter(m => measureAllowed(scope, m, overrides));
+    const accredStats = scopedMeasures.length > 0 ? countRows(scopedMeasures) : hospitalAccredStats;
 
     const taskStats = query(`SELECT
       SUM(CASE WHEN status = 'assigned' THEN 1 ELSE 0 END) as assigned,
@@ -155,9 +170,13 @@ router.get('/dashboard', authRequired, hospitalScope, (req, res) => {
 
     const upcomingEvents = query(`SELECT * FROM calendar_events WHERE hospital_id = ? AND event_date >= date('now') AND event_date <= date('now', '+30 days') ORDER BY event_date LIMIT 10`, [req.hospitalId]).rows;
 
+    const canSeeConf = (req.user.permissions || []).includes('view_confidential_records');
     const recentActivities = query(`SELECT ar.id, ar.occurred_at, ar.status, at.title as type_title, at.module, u.full_name as recorder_name
       FROM activity_records ar JOIN activity_types at ON ar.activity_type_id = at.id
-      JOIN users u ON ar.recorded_by = u.id WHERE ar.hospital_id = ? ORDER BY ar.created_at DESC LIMIT 10`, [req.hospitalId]).rows;
+      JOIN users u ON ar.recorded_by = u.id
+      WHERE ar.hospital_id = ? ${canSeeConf ? '' : 'AND (COALESCE(ar.is_confidential, 0) = 0 OR ar.recorded_by = ?)'}
+      ORDER BY ar.created_at DESC LIMIT 10`,
+      canSeeConf ? [req.hospitalId] : [req.hospitalId, req.user.id]).rows;
 
     const pendingComplaints = query("SELECT COUNT(*) as count FROM patient_complaints_suggestions WHERE hospital_id = ? AND status = 'new'", [req.hospitalId]).rows[0].count;
     const pendingSuggestions = query("SELECT COUNT(*) as count FROM staff_suggestions WHERE hospital_id = ? AND status = 'new'", [req.hospitalId]).rows[0].count;
@@ -169,7 +188,8 @@ router.get('/dashboard', authRequired, hospitalScope, (req, res) => {
     } catch (e) {}
 
     res.json({
-      accreditation: { full_compliant: accredStats.full_compliant||0, partial: accredStats.partial||0, non_compliant: accredStats.non_compliant||0, not_reviewed: accredStats.not_reviewed||0, not_applicable: accredStats.not_applicable||0, total: accredStats.total||0 },
+      accreditation: accredStats,
+      hospital_accreditation: hospitalAccredStats,
       tasks: { assigned: taskStats.assigned||0, in_progress: taskStats.in_progress||0, completed: taskStats.completed||0, overdue: taskStats.overdue||0 },
       active_resolutions: activeResolutions,
       total_resolutions: totalResolutions,

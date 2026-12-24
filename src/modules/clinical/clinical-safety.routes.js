@@ -113,7 +113,7 @@ const SAFETY_RESOURCES = {
     ],
     order: 'surgery_date DESC, created_at DESC',
     enums: {
-      overall_status: ['completed', 'in_progress', 'flagged']
+      overall_status: ['in_progress', 'completed', 'flagged']
     },
     validate: (r) => (r.patient_name && r.file_number && r.surgery_type) ? null : 'نام بیمار، شماره پرونده و نوع عمل الزامی است',
   },
@@ -128,7 +128,7 @@ const SAFETY_RESOURCES = {
     bools: ['chemical_indicator_pass', 'officer_approved'],
     order: 'log_date DESC, created_at DESC',
     enums: {
-      spore_test_status: ['negative', 'positive', 'pending']
+      spore_test_status: ['pending', 'negative', 'positive']
     },
     validate: (r) => (r.log_date && r.total_waste_kg !== undefined) ? null : 'تاریخ و وزن کل پسماند الزامی است',
   },
@@ -145,7 +145,7 @@ const SAFETY_RESOURCES = {
     enums: {
       reconciliation_stage: ['admission', 'transfer', 'discharge'],
       discrepancy_type: ['omission', 'duplication', 'dosing', 'interaction'],
-      status: ['approved', 'under_review', 'flagged']
+      status: ['under_review', 'approved', 'flagged']
     },
     validate: (r) => (r.patient_name && r.file_number) ? null : 'نام بیمار و شماره پرونده الزامی است',
   }

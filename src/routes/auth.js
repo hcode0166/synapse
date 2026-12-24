@@ -39,6 +39,21 @@ function isManagementDivisionHead(userId) {
   } catch (e) { return false; }
 }
 
+const loginPolicy = require('../services/login-policy');
+const DUMMY_BCRYPT_HASH = bcrypt.hashSync('synapse_timing_guard_constant_v1', config.bcrypt.rounds || 12);
+
+function ensureSuperAdminLockCols() {
+  try {
+    const cols = query('PRAGMA table_info(super_admins)').rows.map(c => c.name);
+    if (cols.length && !cols.includes('failed_login_attempts')) {
+      query('ALTER TABLE super_admins ADD COLUMN failed_login_attempts INTEGER DEFAULT 0');
+    }
+    if (cols.length && !cols.includes('locked_until')) {
+      query('ALTER TABLE super_admins ADD COLUMN locked_until TEXT');
+    }
+  } catch (e) { /* non-fatal */ }
+}
+
 router.post('/login', [
   body('username').trim().notEmpty(),
   body('password').notEmpty(),
@@ -56,23 +71,21 @@ router.post('/login', [
       [username]
     );
 
-    if (result.rows.length === 0) return res.status(401).json({ error: 'نام کاربری یا رمز عبور اشتباه است' });
-    const user = result.rows[0];
-
-    if (!user.is_active) return res.status(403).json({ error: 'حساب غیرفعال است' });
-
-    // مرکزِ غیرفعال نباید نشست بدهد، حتی با رمز درست.
-    const hospital = query('SELECT is_active FROM hospitals WHERE id = ?', [user.hospital_id]).rows[0];
-    if (!hospital || Number(hospital.is_active) !== 1) {
-      return res.status(403).json({ error: 'این مرکز غیرفعال است' });
+    if (result.rows.length === 0) {
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+      return res.status(401).json({ error: 'نام کاربری یا رمز عبور اشتباه است' });
     }
+    const user = result.rows[0];
 
     if (user.locked_until && new Date(user.locked_until) > new Date()) {
       const remaining = Math.ceil((new Date(user.locked_until) - new Date()) / 60000);
       return res.status(429).json({ error: `حساب قفل است. ${remaining} دقیقه` });
     }
 
-    const passwordMatch = await bcrypt.compare(password, user.password_hash);
+    // حساب بدون رمز (password_hash خالی) قبلاً bcrypt.compare(…, null) را می‌شکست و ۵۰۰ می‌داد
+    const passwordMatch = user.password_hash
+      ? await bcrypt.compare(String(password), user.password_hash)
+      : (await bcrypt.compare(String(password), DUMMY_BCRYPT_HASH), false);
     if (!passwordMatch) {
       const newAttempts = (user.failed_login_attempts || 0) + 1;
       const shouldLock = newAttempts >= 5;
@@ -84,16 +97,23 @@ router.post('/login', [
       return res.status(401).json({ error: 'نام کاربری یا رمز عبور اشتباه است' });
     }
 
+    // وضعیت حساب/مرکز فقط پس از رمز درست افشا می‌شود (جلوگیری از کشف حساب‌های غیرفعال)
+    if (!user.is_active) return res.status(403).json({ error: 'حساب غیرفعال است' });
+    const hospital = query('SELECT is_active FROM hospitals WHERE id = ?', [user.hospital_id]).rows[0];
+    if (!hospital || Number(hospital.is_active) !== 1) {
+      return res.status(403).json({ error: 'این مرکز غیرفعال است' });
+    }
+    if (loginPolicy.rejectPublicDefaultInProduction(String(password))) {
+      await logAction({ hospitalId: user.hospital_id, userId: user.id, action: 'user_login_default_password_blocked', ipAddress: req.ip });
+      return res.status(403).json({ error: loginPolicy.DEFAULT_PASSWORD_BLOCKED_MESSAGE });
+    }
+
     query('UPDATE users SET failed_login_attempts = 0, locked_until = NULL, last_login_at = ? WHERE id = ?',
       [new Date().toISOString(), user.id]);
 
-    // توکن فقط شناسه هویتی را حمل می‌کند؛ نقش/مجوز/وضعیت فعال هر بار از دیتابیس تازه خوانده می‌شود (middleware/auth.js)
-    // تا تغییر نقش یا غیرفعال‌سازی کاربر بدون تأخیر ۸ ساعته اعمال شود.
-    const token = jwt.sign({ id: user.id }, config.jwt.secret, { expiresIn: config.jwt.expiresIn });
+    // توکن فقط شناسه هویتی + jti یکتا را حمل می‌کند تا خروج و ورود مجدد در یک ثانیه با بلاک‌لیست برخورد نکند.
+    const token = jwt.sign({ id: user.id }, config.jwt.secret, { expiresIn: config.jwt.expiresIn, jwtid: uuid() });
 
-    // secure فقط روی HTTPS واقعی (پشت Railway یا IP با TLS). روی http://IP:port محلی
-    // اگر Secure=true بماند، مرورگر کوکی را پس نمی‌فرستد و لاگین در عمل می‌شکند.
-    // trust proxy در app.js فعال است تا x-forwarded-proto خوانده شود.
     const _https = !!(req.secure || (req.headers && req.headers['x-forwarded-proto'] === 'https'));
     res.cookie(config.jwt.cookieName, token, {
       httpOnly: true, secure: config.isProduction ? _https : false, sameSite: 'lax', maxAge: 8 * 60 * 60 * 1000,
@@ -101,25 +121,16 @@ router.post('/login', [
 
     await logAction({ hospitalId: user.hospital_id, userId: user.id, action: 'user_login', ipAddress: req.ip });
 
-    // نام بیمارستان برای نمایش در نوار کناری فرانت
-    let hospitalName = null;
-    try {
-      const h = query('SELECT name FROM hospitals WHERE id = ?', [user.hospital_id]);
-      hospitalName = h.rows[0]?.name || null;
-    } catch (e) { /* non-fatal */ }
-
-    res.json({
-      user: {
-        id: user.id, full_name: user.full_name, username: user.username,
-        role_code: user.role_code, role_title: user.role_title,
-        hospital_id: user.hospital_id, hospital_name: hospitalName,
-        permissions: typeof user.permissions === 'string' ? JSON.parse(user.permissions) : user.permissions,
-        head_nurse_wards: headNurseWards(user.id),
-        is_support_division_head: isSupportDivisionHead(user.id),
-        is_management_division_head: isManagementDivisionHead(user.id),
-        ...profileFieldsOf(user.id),
-      }
-    });
+    const normalizedUser = {
+      id: user.id,
+      full_name: user.full_name,
+      username: user.username,
+      role_code: user.role_code,
+      role_title: user.role_title,
+      hospital_id: user.hospital_id,
+      permissions: typeof user.permissions === 'string' ? JSON.parse(user.permissions) : user.permissions,
+    };
+    res.json({ user: buildUserPayload(normalizedUser, null) });
   } catch (err) {
     console.error('[Auth] Login error:', err);
     res.status(500).json({ error: 'خطای سرور' });
@@ -133,15 +144,36 @@ router.post('/super-login', [
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(400).json({ error: 'نام کاربری و رمز عبور الزامی است' });
   try {
-    const row = query('SELECT id, full_name, username, password_hash, is_active FROM super_admins WHERE username = ?',
+    ensureSuperAdminLockCols();
+    const row = query('SELECT id, full_name, username, password_hash, is_active, failed_login_attempts, locked_until FROM super_admins WHERE username = ?',
       [req.body.username]).rows[0];
-    if (!row) return res.status(401).json({ error: 'نام کاربری یا رمز عبور اشتباه است' });
-    if (!row.is_active) return res.status(403).json({ error: 'حساب غیرفعال است' });
-    const match = await bcrypt.compare(req.body.password, row.password_hash);
-    if (!match) return res.status(401).json({ error: 'نام کاربری یا رمز عبور اشتباه است' });
+    if (!row) {
+      await bcrypt.compare(req.body.password, DUMMY_BCRYPT_HASH);
+      return res.status(401).json({ error: 'نام کاربری یا رمز عبور اشتباه است' });
+    }
+    if (row.locked_until && new Date(row.locked_until) > new Date()) {
+      const remaining = Math.ceil((new Date(row.locked_until) - new Date()) / 60000);
+      return res.status(429).json({ error: `حساب قفل است. ${remaining} دقیقه` });
+    }
+    const match = row.password_hash
+      ? await bcrypt.compare(String(req.body.password), row.password_hash)
+      : (await bcrypt.compare(String(req.body.password), DUMMY_BCRYPT_HASH), false);
+    if (!match) {
+      const newAttempts = (row.failed_login_attempts || 0) + 1;
+      const shouldLock = newAttempts >= 5;
+      query('UPDATE super_admins SET failed_login_attempts = ?, locked_until = ? WHERE id = ?',
+        [newAttempts, shouldLock ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null, row.id]);
+      await logAction({ hospitalId: null, userId: row.id, action: 'super_login_failed', ipAddress: req.ip });
+      return res.status(401).json({ error: 'نام کاربری یا رمز عبور اشتباه است' });
+    }
 
-    query('UPDATE super_admins SET last_login_at = ? WHERE id = ?', [new Date().toISOString(), row.id]);
-    const token = jwt.sign({ id: row.id, type: 'super_admin' }, config.jwt.secret, { expiresIn: config.jwt.expiresIn });
+    if (!row.is_active) return res.status(403).json({ error: 'حساب غیرفعال است' });
+    if (loginPolicy.rejectPublicDefaultInProduction(String(req.body.password))) {
+      await logAction({ hospitalId: null, userId: row.id, action: 'super_login_default_password_blocked', ipAddress: req.ip });
+      return res.status(403).json({ error: loginPolicy.DEFAULT_PASSWORD_BLOCKED_MESSAGE + ' (npm run reset-super-password)' });
+    }
+    query('UPDATE super_admins SET failed_login_attempts = 0, locked_until = NULL, last_login_at = ? WHERE id = ?', [new Date().toISOString(), row.id]);
+    const token = jwt.sign({ id: row.id, type: 'super_admin' }, config.jwt.secret, { expiresIn: config.jwt.expiresIn, jwtid: uuid() });
     const _shttps = !!(req.secure || (req.headers && req.headers['x-forwarded-proto'] === 'https'));
     res.cookie(config.jwt.superCookieName, token, {
       httpOnly: true, secure: config.isProduction ? _shttps : false, sameSite: 'lax', maxAge: 8 * 60 * 60 * 1000,
@@ -168,10 +200,18 @@ router.get('/super-me', superAdminRequired, (req, res) => {
 });
 
 // ===== ورود سریع بدون رمز (فقط توسعه) =====
-// فقط برای تست محلی؛ تدابیر امنیتی نهایی بعداً روی این مسیر اعمال می‌شود.
-// در production این مسیرها اصلاً پاسخ نمی‌دهند.
+// فقط برای تست محلی. پیش‌فرض بسته است (fail-closed): گیت قبلی فقط
+// NODE_ENV=production را می‌بست، پس روی هاستی که NODE_ENV تنظیم نشده
+// (مثلاً هاست اشتراکی بعد از کوچ) ورود بدون رمز برای همه باز می‌ماند.
+// حالا فقط با opt-in صریح ENABLE_DEV_LOGIN=1 و هرگز در production باز است؛
+// DISABLE_DEV_LOGIN=1 همچنان بر همه‌چیز مقدم است.
+function devLoginEnabled() {
+  return process.env.ENABLE_DEV_LOGIN === '1'
+    && process.env.DISABLE_DEV_LOGIN !== '1'
+    && !config.isProduction;
+}
 router.get('/dev-users', (req, res) => {
-  if (config.isProduction || process.env.DISABLE_DEV_LOGIN === '1') return res.status(404).end();
+  if (!devLoginEnabled()) return res.status(404).end();
   try {
     const result = query(
       `SELECT u.username, u.full_name, r.code as role_code, r.title_fa as role_title,
@@ -186,7 +226,7 @@ router.get('/dev-users', (req, res) => {
 });
 
 router.post('/dev-login', [body('username').trim().notEmpty()], async (req, res) => {
-  if (config.isProduction || process.env.DISABLE_DEV_LOGIN === '1') return res.status(404).end();
+  if (!devLoginEnabled()) return res.status(404).end();
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(400).json({ error: 'نام کاربری الزامی است' });
   try {
@@ -202,31 +242,23 @@ router.post('/dev-login', [body('username').trim().notEmpty()], async (req, res)
 
     query('UPDATE users SET failed_login_attempts = 0, locked_until = NULL, last_login_at = ? WHERE id = ?',
       [new Date().toISOString(), user.id]);
-    const token = jwt.sign({ id: user.id }, config.jwt.secret, { expiresIn: config.jwt.expiresIn });
+    const token = jwt.sign({ id: user.id }, config.jwt.secret, { expiresIn: config.jwt.expiresIn, jwtid: uuid() });
     const _dhttps = !!(req.secure || (req.headers && req.headers['x-forwarded-proto'] === 'https'));
     res.cookie(config.jwt.cookieName, token, {
       httpOnly: true, secure: config.isProduction ? _dhttps : false, sameSite: 'lax', maxAge: 8 * 60 * 60 * 1000,
     });
     await logAction({ hospitalId: user.hospital_id, userId: user.id, action: 'user_login_dev', ipAddress: req.ip });
 
-    let hospitalName = null;
-    try {
-      const h = query('SELECT name FROM hospitals WHERE id = ?', [user.hospital_id]);
-      hospitalName = h.rows[0]?.name || null;
-    } catch (e) { /* non-fatal */ }
-
-    res.json({
-      user: {
-        id: user.id, full_name: user.full_name, username: user.username,
-        role_code: user.role_code, role_title: user.role_title,
-        hospital_id: user.hospital_id, hospital_name: hospitalName,
-        permissions: typeof user.permissions === 'string' ? JSON.parse(user.permissions) : user.permissions,
-        head_nurse_wards: headNurseWards(user.id),
-        is_support_division_head: isSupportDivisionHead(user.id),
-        is_management_division_head: isManagementDivisionHead(user.id),
-        ...profileFieldsOf(user.id),
-      }
-    });
+    const normalizedUser = {
+      id: user.id,
+      full_name: user.full_name,
+      username: user.username,
+      role_code: user.role_code,
+      role_title: user.role_title,
+      hospital_id: user.hospital_id,
+      permissions: typeof user.permissions === 'string' ? JSON.parse(user.permissions) : user.permissions,
+    };
+    res.json({ user: buildUserPayload(normalizedUser, null) });
   } catch (err) {
     console.error('[Auth] Dev-login error:', err);
     res.status(500).json({ error: 'خطای سرور' });
@@ -243,8 +275,6 @@ router.post('/logout', (req, res) => {
   res.json({ message: 'خروج موفقیت‌آمیز' });
 });
 
-// فیلدهای شخصی پروفایل (جنسیت/عکس/بیو/نحوه تماس) عمداً در req.user (middleware/auth.js) نیستند
-// چون آن payload روی هر درخواست ساخته می‌شود و این فیلدها فقط همین‌جا لازم‌اند.
 function profileFieldsOf(userId) {
   const row = query('SELECT gender, title_prefix, avatar_file, bio, contact_method FROM users WHERE id = ?', [userId]).rows[0];
   return row || { gender: null, title_prefix: null, avatar_file: null, bio: null, contact_method: null };
@@ -256,17 +286,7 @@ function profileFieldsEnabled() {
   } catch (e) { return true; }
 }
 
-// payload یکسانِ کاربر برای GET /me و GET /session.
-// چرا مشترک شد: /session عیناً همان user را برمی‌گرداند تا SPA بعد از بوت بدون درخواست
-// دومی، S.user را از همان شکل پر کند؛ اگر این دو جدا می‌ماندند، دیر یا زود از هم واگرا
-// می‌شدند (همان دسته باگی که سمت کلاینت پیش می‌آید وقتی شکل پاسخ دو مسیر یکی نیست).
-//
-// hospital_has_logo (بولی، نه آدرس تصویر) اینجا اضافه شد تا فرانت بدونِ درخواستِ کورکورانه‌ی
-// /api/hospital/logo بداند بیمارستان لوگو دارد یا نه — تصویر فقط وقتی درخواست می‌شود که
-// این مقدار true باشد. قبلاً چهار نقطه‌ی فرانت بی‌قید تصویر را می‌خواستند و برای بیمارستانِ
-// بدونِ‌لوگو، هر صفحه یک ۴۰۴ در کنسول مرورگر می‌گذاشت (۴۰۴ سمت سرور عمدی و درست است).
-function userPayload(req) {
-  const u = req.user;
+function buildUserPayload(u, previewAdmin) {
   let hospitalName = null, hospitalHasLogo = false;
   try {
     const h = query('SELECT name, logo_url FROM hospitals WHERE id = ?', [u.hospital_id]).rows[0];
@@ -282,20 +302,20 @@ function userPayload(req) {
     head_nurse_wards: headNurseWards(u.id),
     is_support_division_head: isSupportDivisionHead(u.id),
     is_management_division_head: isManagementDivisionHead(u.id),
-    preview: req.previewAdmin ? { real_admin_name: req.previewAdmin.full_name } : null,
+    preview: previewAdmin ? { real_admin_name: previewAdmin.full_name } : null,
     ...profileFieldsOf(u.id),
     profile_fields_enabled: profileFieldsEnabled(),
   };
+}
+
+function userPayload(req) {
+  return buildUserPayload(req.user, req.previewAdmin);
 }
 
 router.get('/me', authRequired, (req, res) => {
   res.json({ user: userPayload(req) });
 });
 
-// وضعیت نشست برای بوت SPA — برخلاف /me هرگز ۴۰۱ نمی‌دهد. روی صفحه‌ی ورود که نشستی نیست،
-// صدا زدن /me یک ۴۰۱ در کنسول مرورگر می‌گذاشت؛ این مسیر همان اطلاعات را در قالب
-// {authenticated:false} برمی‌گرداند تا فرانت بدون خطای کنسول تصمیم بگیرد فرم ورود را
-// نشان دهد یا برنامه را. مسیر /admin313 و ورود سوپرادمین از این مستقل و دست‌نخورده‌اند.
 router.get('/session', authOptional, (req, res) => {
   if (!req.user) return res.json({ authenticated: false });
   res.json({ authenticated: true, user: userPayload(req) });
@@ -321,4 +341,5 @@ router.post('/change-password', authRequired, [
   }
 });
 
+router.buildUserPayload = buildUserPayload;
 module.exports = router;

@@ -15,6 +15,7 @@
  *  - خواندن/جوابیه فقط برای گیرنده‌ی همان سطر مجاز است.
  */
 const express = require('express');
+const { canonicalRole, codesForAny } = require('../config/role-registry');
 const router = express.Router();
 const crypto = require('crypto');
 const { query } = require('../config/database-sqlite');
@@ -37,7 +38,7 @@ function audienceOf(hospitalId, userId) {
     FROM users u JOIN roles r ON u.role_id = r.id WHERE u.id = ?
   `, [userId]).rows[0];
 
-  const isLeader = myRole && (myRole.code === 'admin' || myRole.code === 'hospital_president' || Number(myRole.lvl) <= 1);
+  const isLeader = myRole && (canonicalRole(myRole.code) === 'admin' || myRole.code === 'hospital_president' || Number(myRole.lvl) <= 1);
   if (isLeader) return { all: true, ids: new Set() };
 
   // سایر نقش‌ها: زنجیره‌ی supervisor_id (خودش + زیرمجموعه‌های واقعی)
@@ -123,11 +124,15 @@ router.post('/directives', authRequired, requirePermission('manage_directives'),
     // اعتبارسنجی گیرنده‌ها: باید همان بیمارستان و (بالادست یا زیرمجموعه) باشند
     let recipients = [];
     if (audience === 'roles') {
-      const mark = audience_ref.map(() => '?').join(',');
+      // کد سمت انتخاب‌شده ممکن است شکل اصلی باشد ولی کاربر با کد مستعار
+      // ذخیره شده باشد (یا برعکس)؛ هر دو شکل از رجیستری واحد گرفته می‌شود
+      // تا گیرنده‌ی ابلاغیه جا نیفتد.
+      const roleCodes = [...new Set(audience_ref.flatMap(code => codesForAny(code)))];
+      const mark = roleCodes.map(() => '?').join(',');
       const rows = query(`
         SELECT u.id FROM users u JOIN roles r ON u.role_id = r.id
         WHERE u.hospital_id = ? AND u.is_active = 1 AND r.code IN (${mark})
-      `, [req.hospitalId, ...audience_ref]).rows;
+      `, [req.hospitalId, ...roleCodes]).rows;
       recipients = rows.map(r => r.id);
     } else {
       const mark = audience_ref.map(() => '?').join(',');
@@ -185,7 +190,7 @@ router.get('/directives/:id/recipients', authRequired, hospitalScope, (req, res)
       [req.params.id, req.hospitalId]).rows[0];
     if (!dir) return res.status(404).json({ error: 'ابلاغیه یافت نشد' });
     const isOwner = dir.sender_id === req.user.id;
-    const isAdmin = req.user.role_code === 'admin';
+    const isAdmin = canonicalRole(req.user.role_code) === 'admin';
     if (!isOwner && !isAdmin) return res.status(403).json({ error: 'فقط صادرکننده یا مدیر داخلی' });
 
     const rows = query(`

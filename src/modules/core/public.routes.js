@@ -141,17 +141,33 @@ router.post('/public/fmea', (req, res) => {
   } catch (err) { res.status(500).json({ error: 'خطای سرور' }); }
 });
 
+function ensureComplaintTrackingCol() {
+  try {
+    const cols = query('PRAGMA table_info(patient_complaints_suggestions)').rows.map(c => c.name);
+    if (cols.length && !cols.includes('tracking_code')) {
+      query('ALTER TABLE patient_complaints_suggestions ADD COLUMN tracking_code TEXT');
+    }
+  } catch (e) { /* non-fatal */ }
+}
+
+function buildComplaintTrackingCode(hospitalId) {
+  const hs = String(hospitalId || 'HOSP').replace(/[^A-Za-z0-9]/g, '').slice(-4).toUpperCase() || 'HOSP';
+  const jy = (todayJalali && todayJalali().jy) || 1405;
+  return `CMP-${hs}-${jy}-${Math.floor(100000 + Math.random() * 900000)}`;
+}
+
 router.post('/public/complaint', (req, res) => {
   const { content, type, is_anonymous, submitter_contact, hospital_id } = req.body;
   if (!content || !type || !hospital_id) return res.status(400).json({ error: 'محتوا، نوع و بیمارستان الزامی است' });
   try {
-    // بدون این بررسی، شناسه‌ی جعلی به خطای ۵۰۰ کلید خارجی می‌انجامید (مثل مسیر FMEA بررسی می‌شود)
     if (!query('SELECT id FROM hospitals WHERE id = ?', [hospital_id]).rows[0])
       return res.status(400).json({ error: 'بیمارستان نامعتبر است' });
+    ensureComplaintTrackingCol();
     const id = uuid();
-    query('INSERT INTO patient_complaints_suggestions (id, hospital_id, type, content, is_anonymous, submitter_contact, source) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [id, hospital_id, type, content, is_anonymous !== false ? 1 : 0, submitter_contact || null, 'public']);
-    res.json({ id, message: 'ثبت شد' });
+    const trackingCode = buildComplaintTrackingCode(hospital_id);
+    query('INSERT INTO patient_complaints_suggestions (id, hospital_id, type, content, is_anonymous, submitter_contact, source, tracking_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, hospital_id, type, content, is_anonymous !== false ? 1 : 0, submitter_contact || null, 'public', trackingCode]);
+    res.json({ id, tracking_code: trackingCode, message: 'ثبت شد' });
   } catch (err) { res.status(500).json({ error: 'خطای سرور' }); }
 });
 
@@ -161,12 +177,69 @@ router.post('/public/medical-error', (req, res) => {
   const bad = merValidate(b);
   if (bad) return res.status(400).json({ error: bad });
   try {
-    // بدون این بررسی، شناسه‌ی جعلی به خطای ۵۰۰ کلید خارجی می‌انجامید (مثل مسیر FMEA بررسی می‌شود)
     if (!query('SELECT id FROM hospitals WHERE id = ?', [b.hospital_id]).rows[0])
       return res.status(400).json({ error: 'بیمارستان نامعتبر است' });
     const out = merInsert(b, b.hospital_id, null, 'public');
     res.json({ id: out.id, tracking_code: out.tracking_code, message: 'گزارش ثبت شد' });
   } catch (err) { res.status(500).json({ error: 'خطای سرور' }); }
+});
+
+// استعلام امن وضعیت با کد پیگیری (بدون افشای متن شرح واقعه یا اطلاعات هویتی)
+router.get('/public/track/:code', (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  if (!code || code.length < 6 || code.length > 40) {
+    return res.status(400).json({ error: 'کد پیگیری نامعتبر است' });
+  }
+  try {
+    const mer = query(
+      'SELECT tracking_code, status, evaluation_status, created_at FROM medical_error_reports WHERE UPPER(tracking_code) = ? LIMIT 1',
+      [code]
+    ).rows[0];
+    if (mer) {
+      return res.json({
+        found: true,
+        kind: 'medical_error',
+        kind_fa: 'گزارش خطای پزشکی',
+        tracking_code: mer.tracking_code,
+        status: mer.evaluation_status || mer.status || 'در انتظار بررسی',
+        created_at: mer.created_at,
+      });
+    }
+    ensureComplaintTrackingCol();
+    const cmp = query(
+      'SELECT tracking_code, status, type, created_at FROM patient_complaints_suggestions WHERE UPPER(tracking_code) = ? LIMIT 1',
+      [code]
+    ).rows[0];
+    if (cmp) {
+      return res.json({
+        found: true,
+        kind: 'complaint',
+        kind_fa: cmp.type === 'suggestion' ? 'پیشنهاد' : 'شکایت / انتقاد',
+        tracking_code: cmp.tracking_code,
+        status: cmp.status || 'ثبت‌شده و در دست بررسی',
+        created_at: cmp.created_at,
+      });
+    }
+    try {
+      const tck = query(
+        'SELECT tracking_code, status, created_at FROM crm_tickets WHERE UPPER(tracking_code) = ? LIMIT 1',
+        [code]
+      ).rows[0];
+      if (tck) {
+        return res.json({
+          found: true,
+          kind: 'crm_ticket',
+          kind_fa: 'تیکت پیگیری حقوق گیرنده خدمت',
+          tracking_code: tck.tracking_code,
+          status: tck.status || 'ثبت‌شده',
+          created_at: tck.created_at,
+        });
+      }
+    } catch (e) { /* جدول crm_tickets اختیاری */ }
+    return res.status(404).json({ found: false, error: 'موردی با این کد پیگیری یافت نشد' });
+  } catch (err) {
+    return res.status(500).json({ error: 'خطای سرور' });
+  }
 });
 
 // نظرسنجی رضایت بیمار — پرسشنامه‌ی رسمی ۱۰ بخشی، بدون ورود.

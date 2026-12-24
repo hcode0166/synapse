@@ -12,10 +12,15 @@ const { query } = require('../config/database-sqlite');
 const config = require('../config/app');
 const { logAction } = require('../middleware/audit');
 
+const loginPolicy = require('../services/login-policy');
+
+// دستور مالک ۲۰۲۶-۱۲-۲۵: ورود سمت‌ها اصلاً رمز ندارد (حتی production)؛
+// فقط پنل دولوپر/سوپرادمین رمز دارد. مقدار ذخیره‌شده دیگر اثری ندارد.
 function isPasswordRequired() {
   const row = query('SELECT value FROM platform_settings WHERE key = ?', ['require_password']).rows[0];
-  return row ? row.value === '1' : false;
+  return loginPolicy.effectivePasswordRequired(row ? row.value : undefined);
 }
+router.isPasswordRequired = isPasswordRequired;
 
 // آیا ورود سریع (کلیک روی سمت) نیاز به رمز واقعی دارد؟ سراسری، از پنل سوپرادمین تنظیم می‌شود.
 router.get('/require-password', (req, res) => {
@@ -23,13 +28,14 @@ router.get('/require-password', (req, res) => {
   catch (err) { res.status(500).json({ error: 'خطای سرور' }); }
 });
 
-// آیا تمِ روشن برای کاربران مجاز است؟ سراسری، از پنل سوپرادمین — پیش‌فرض خاموش
-// (همیشه تمِ تیره)، عمداً بدون نیاز به ورود چون فرانت پیش از لاگین هم به آن نیاز
-// دارد (صفحه‌ی انتخاب مرکز/سمت هم باید همین قاعده را رعایت کند).
+// آیا تمِ روشن برای کاربران مجاز است؟ سراسری، از پنل سوپرادمین — پیش‌فرض روشن
+// است (تم روشن و آرام خواسته‌ی کارفرماست و فرانت هم پیش‌فرض را روشن می‌گیرد)؛
+// عمداً بدون نیاز به ورود چون فرانت پیش از لاگین هم به آن نیاز دارد
+// (صفحه‌ی انتخاب مرکز/سمت هم باید همین قاعده را رعایت کند).
 router.get('/theme-policy', (req, res) => {
   try {
     const row = query('SELECT value FROM platform_settings WHERE key = ?', ['light_theme_enabled']).rows[0];
-    res.json({ light_theme_enabled: row ? row.value === '1' : false });
+    res.json({ light_theme_enabled: row ? row.value === '1' : true });
   } catch (err) { res.status(500).json({ error: 'خطای سرور' }); }
 });
 
@@ -76,15 +82,14 @@ router.get('/hospital/:id/roles', (req, res) => {
   } catch (err) { res.status(500).json({ error: 'خطای سرور' }); }
 });
 
-// هشدارِ بوتِ همین قابلیت (عمداً fail-closed نیست): در production با require_password خاموش،
-// /role-login با دانستنِ user_id بدون رمز نشست می‌دهد. خاموش‌بودنِ رمز انتخابِ مستندِ مالک است
-// (AGENTS.md قاعده ۹)، پس بستنِ خودکارش غلط است — ولی سکوت هم غلط است: نصبِ واقعی نباید
-// ناخواسته بی‌رمز بماند. خطای احتمالیِ دیتابیس در لحظه‌ی بوت نباید بالا آمدنِ سرور را بشکند.
+// هشدارِ بوت: ورود بدون رمز سمت‌ها انتخاب صریح و مستند مالک است
+// (۲۰۲۶-۱۲-۲۵: کارفرما هر لحظه هر سمت را بدون رمز باز کند؛ فقط پنل دولوپر رمز دارد).
+// خطای احتمالیِ دیتابیس در لحظه‌ی بوت نباید بالا آمدنِ سرور را بشکند.
 try {
   if (config.isProduction && !isPasswordRequired()) {
     console.warn('[Entry] هشدار امنیتی: require_password خاموش است و سامانه در حالت production بالا آمده — '
       + 'ورود کاشی‌ای (POST /api/entry/role-login) با دانستنِ user_id بدون رمز نشست می‌دهد؛ '
-      + 'برای استفاده‌ی واقعی آن را از پنل سوپرادمین روشن کنید.');
+      + 'این رفتار طبق دستور مالک است و فقط پنل دولوپر رمز دارد.');
   }
 } catch (e) { /* بوت نباید به‌خاطرِ این هشدار بشکند */ }
 
@@ -111,14 +116,16 @@ router.post('/role-login', [body('user_id').trim().notEmpty()], async (req, res)
       return res.status(403).json({ error: 'این مرکز غیرفعال است' });
     }
 
+    // بررسی قفل حساب خارج از شرط require_password تا حساب قفل‌شده از مسیر کاشی هم نشست نگیرد
+    if (user.locked_until && new Date(user.locked_until) > new Date()) {
+      const remaining = Math.ceil((new Date(user.locked_until) - new Date()) / 60000);
+      return res.status(429).json({ error: `حساب قفل است. ${remaining} دقیقه` });
+    }
+
     if (passwordRequired) {
       if (!req.body.password) return res.status(401).json({ error: 'رمز عبور الزامی است' });
-      // همان قفل حسابِ login کلاسیک — بدون این، حدس رمز روی user_id ممکن بود (BUG-01)
-      if (user.locked_until && new Date(user.locked_until) > new Date()) {
-        const remaining = Math.ceil((new Date(user.locked_until) - new Date()) / 60000);
-        return res.status(429).json({ error: `حساب قفل است. ${remaining} دقیقه` });
-      }
-      const match = await bcrypt.compare(req.body.password, user.password_hash);
+      // حسابی که هنوز رمز ندارد (password_hash خالی) قبلاً با bcrypt.compare(…, null) خطای ۵۰۰ می‌داد
+      const match = user.password_hash ? await bcrypt.compare(String(req.body.password), user.password_hash) : false;
       if (!match) {
         const newAttempts = (user.failed_login_attempts || 0) + 1;
         const shouldLock = newAttempts >= 5;
@@ -127,11 +134,19 @@ router.post('/role-login', [body('user_id').trim().notEmpty()], async (req, res)
         await logAction({ hospitalId: user.hospital_id, userId: user.id, action: 'user_login_failed', ipAddress: req.ip });
         return res.status(401).json({ error: 'رمز عبور اشتباه است' });
       }
+      if (loginPolicy.rejectPublicDefaultInProduction(String(req.body.password))) {
+        await logAction({ hospitalId: user.hospital_id, userId: user.id, action: 'user_login_default_password_blocked', ipAddress: req.ip });
+        return res.status(403).json({ error: loginPolicy.DEFAULT_PASSWORD_BLOCKED_MESSAGE });
+      }
     }
 
     query('UPDATE users SET failed_login_attempts = 0, locked_until = NULL, last_login_at = ? WHERE id = ?',
       [new Date().toISOString(), user.id]);
-    const token = jwt.sign({ id: user.id }, config.jwt.secret, { expiresIn: config.jwt.expiresIn });
+    const token = jwt.sign(
+      { id: user.id },
+      config.jwt.secret,
+      { expiresIn: config.jwt.expiresIn, jwtid: require('crypto').randomUUID() }
+    );
     // کوکی امن فقط روی https واقعی (همان فیکس auth.js) — وگرنه ورود کاشی‌ای روی http://IP:port می‌شکست.
     const _rhttps = !!(req.secure || (req.headers && req.headers['x-forwarded-proto'] === 'https'));
     res.cookie(config.jwt.cookieName, token, {
@@ -139,23 +154,20 @@ router.post('/role-login', [body('user_id').trim().notEmpty()], async (req, res)
     });
     logAction({ hospitalId: user.hospital_id, userId: user.id, action: 'user_login_role_tile', ipAddress: req.ip });
 
-    let hospitalName = null, hospitalHasLogo = false;
-    try {
-      const h = query('SELECT name, logo_url FROM hospitals WHERE id = ?', [user.hospital_id]).rows[0];
-      hospitalName = h?.name || null;
-      hospitalHasLogo = !!(h && h.logo_url);
-    } catch (e) { /* non-fatal */ }
-
+    const authRouter = require('./auth');
+    const normalizedUser = {
+      id: user.id,
+      full_name: user.full_name,
+      username: user.username,
+      role_code: user.role_code,
+      role_title: user.role_title,
+      hospital_id: user.hospital_id,
+      permissions: typeof user.permissions === 'string' ? JSON.parse(user.permissions) : user.permissions,
+    };
     res.json({
-      user: {
-        id: user.id, full_name: user.full_name, username: user.username,
-        role_code: user.role_code, role_title: user.role_title,
-        hospital_id: user.hospital_id, hospital_name: hospitalName,
-        // مثل GET /me — تا سایدبار بعد از ورود کاشی‌ای، بدونِ درخواستِ کورِ لوگو
-        // بداند بیمارستان لوگو دارد یا نه (کاشی سمت مسیر اصلی ورود کارکنان است).
-        hospital_has_logo: hospitalHasLogo,
-        permissions: typeof user.permissions === 'string' ? JSON.parse(user.permissions) : user.permissions,
-      }
+      user: typeof authRouter.buildUserPayload === 'function'
+        ? authRouter.buildUserPayload(normalizedUser, null)
+        : normalizedUser,
     });
   } catch (err) { console.error('[Entry] role-login error:', err); res.status(500).json({ error: 'خطای سرور' }); }
 });

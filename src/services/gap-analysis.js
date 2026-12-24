@@ -6,6 +6,7 @@ const { query, db } = require('../config/database-sqlite');
 const { uuid } = require('../utils/db');
 const gen6Scoring = require('./gen6-scoring');
 const scoringWeights = require('../../database/seed-scoring-weights');
+const { canonicalRole } = require('../config/role-registry');
 
 function normalizeDigits(s) {
   return String(s || '')
@@ -407,7 +408,11 @@ function buildRoleUserMap(hospitalId) {
 
   const map = {};
   for (const r of rows) {
+    // کاربر با کد مستعار (مثل safety_officer) باید زیر کد اصلی هم پیدا شود؛
+    // وگرنه تخصیص خودکار CAPA او را نمی‌دید و به کاربر جایگزین می‌افتاد.
+    const canonical = canonicalRole(r.role_code);
     if (!map[r.role_code]) map[r.role_code] = r;
+    if (canonical && !map[canonical]) map[canonical] = r;
   }
   return map;
 }
@@ -465,7 +470,7 @@ function createCapaFromGaps(hospitalId, year, userId, opts = {}) {
         continue;
       }
 
-      const assignee = roleUsers[g.responsible_role] || fallbackUser;
+      const assignee = roleUsers[canonicalRole(g.responsible_role) || g.responsible_role] || fallbackUser;
       const dueDate = isoDateOffset(g.recommended_due_days || 30);
       const id = uuid();
       const statusLabel = g.current_status === 'non_compliant' ? 'عدم انطباق' : (g.current_status === 'partial' ? 'انطباق نسبی' : 'بررسی‌نشده');

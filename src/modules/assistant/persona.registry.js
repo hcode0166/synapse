@@ -3,6 +3,7 @@
  * Maps each hospital role to its specialized persona, scope, and allowed tools.
  */
 const { db } = require('../../config/database-sqlite');
+const { canonicalRole, codesForCanonical } = require('../../config/role-registry');
 
 const DEFAULT_PERSONAS = {
   nurse: {
@@ -44,7 +45,12 @@ const PERSONA_ALIASES = {
 };
 
 function getPersonaForRole(roleCode) {
-  const candidates = [roleCode, PERSONA_ALIASES[roleCode]].filter(Boolean);
+  // کد مستعار (مثل hospital_admin) باید پرسونا/ابزار کد اصلی را بگیرد،
+  // وگرنه به پرسونا عمومی با ابزار کمتر می‌افتد.
+  const canon = canonicalRole(roleCode);
+  const candidates = [...new Set([roleCode, PERSONA_ALIASES[roleCode], canon,
+    ...(canon ? codesForCanonical(canon) : []),
+    ...(canon ? [PERSONA_ALIASES[canon]] : [])].filter(Boolean))];
   // ۱. جستجو در دیتابیس
   try {
     for (const code of candidates) {
@@ -63,7 +69,7 @@ function getPersonaForRole(roleCode) {
   }
 
   // ۲. استفاده از پیش‌فرض رجیستری
-  const fallback = DEFAULT_PERSONAS[roleCode] || DEFAULT_PERSONAS[PERSONA_ALIASES[roleCode]];
+  const fallback = candidates.map(c => DEFAULT_PERSONAS[c]).find(Boolean);
   return fallback || {
     role_code: roleCode,
     title: 'دستیار سیناپس',

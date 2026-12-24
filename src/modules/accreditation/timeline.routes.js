@@ -5,6 +5,7 @@
 const express = require('express');
 const router = express.Router();
 const common = require('../common');
+const { canonicalRole } = require('../../config/role-registry');
 const {
   query, db, authRequired, requirePermission, requireAnyPermission,
   hospitalScope, requireFeature, scopeFor, axisCodeOf, measureAllowed,
@@ -94,7 +95,9 @@ const mountCrud = (prefix, ...args) => common.mountCrud(router, prefix, ...args)
 // دارنده‌ی manage_hospital_settings — چون یک سیاست کلی است که کار همه را قاب‌بندی می‌کند.
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 function canEditPeriod(u) {
-  return (u.permissions || []).includes('manage_hospital_settings') || u.role_code === 'quality_manager';
+  // مدیر بهبود کیفیت با کد اصلی یا نام مستعار سازگاری؛ از رجیستری واحد نقش‌ها
+  return (u.permissions || []).includes('manage_hospital_settings')
+    || canonicalRole(u.role_code) === 'quality_control_manager';
 }
 
 router.get('/policy/period', authRequired, hospitalScope, (req, res) => {

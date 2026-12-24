@@ -28,18 +28,16 @@ function authRequired(req, res, next) {
       role_code: fresh.role_code, role_title: fresh.role_title, department: fresh.department,
       permissions: typeof fresh.permissions === 'string' ? JSON.parse(fresh.permissions) : fresh.permissions,
     };
-    // سطل بازیافت باید بداند «چه کسی» حذف کرد. چون better-sqlite3 همگام است و
-    // هر درخواست تا پایانش تنها اجراکننده است، ست‌کردن اینجا امن است؛ در پایان
-    // پاسخ هم پاک می‌شود تا به درخواست بعدی نشت نکند.
+    applyPreviewOverlay(req);
     try {
       const rb = require('../services/recycle-bin');
-      rb.setActor(fresh.id, fresh.hospital_id);
+      const actorId = (req.previewAdmin && req.previewAdmin.id) || req.user.id;
+      if (typeof rb.runWithActor === 'function') {
+        return rb.runWithActor(actorId, req.user.hospital_id, () => next());
+      }
+      rb.setActor(actorId, req.user.hospital_id);
       res.on('finish', () => rb.clearActor());
     } catch (e) { /* سطل بازیافت اختیاری است */ }
-    // نشست واقعی (sid) هرگز جای خود را به پیش‌نمایش نمی‌دهد؛ کوکی جدای «pvid» را هم بررسی می‌کنیم
-    // و در صورت معتبر بودن، req.user را موقتاً با کاربر هدف پیش‌نمایش جایگزین می‌کنیم — فقط برای
-    // همین درخواست، بدون اینکه نشست واقعی ادمین (sid) دست بخورد یا از بین برود.
-    applyPreviewOverlay(req);
     next();
   } catch (err) {
     if (err.name === 'TokenExpiredError') return res.status(401).json({ error: 'نشست منقضی شده' });

@@ -50,8 +50,8 @@ function runMigration() {
     // خاموش، و به‌محض تغییر توسط سوپرادمین برای همیشه دست‌نخورده می‌ماند.
     const lt = get('light_theme_enabled');
     if (!lt) {
-      set('light_theme_enabled', '0');
-      console.log('[Seed Platform Settings] light_theme_enabled روی پیش‌فرض «0» (خاموش) تنظیم شد');
+      set('light_theme_enabled', '1');
+      console.log('[Seed Platform Settings] light_theme_enabled روی پیش‌فرض «1» (روشن) تنظیم شد');
     } else {
       console.log(`[Seed Platform Settings] light_theme_enabled = «${lt.value}» (انتخاب سوپرادمین، دست‌نخورده)`);
     }

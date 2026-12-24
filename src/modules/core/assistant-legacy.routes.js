@@ -8,6 +8,7 @@ const common = require('../common');
 // گاردِ NIST برای مسیرِ چت (پایین). چرا import مستقیم و نه از common: authorize فقط
 // همین‌جا لازم است و common برای هر مصرف‌کننده‌ی تازه پهن‌تر از حدِ لازم می‌شود.
 const { authorize } = require('../rbac/authorize.middleware');
+const { canonicalRole } = require('../../config/role-registry');
 const {
   query, db, authRequired, requirePermission, requireAnyPermission,
   hospitalScope, requireFeature, scopeFor, axisCodeOf, measureAllowed,
@@ -291,10 +292,14 @@ router.get('/legal-duties', authRequired, hospitalScope, (req, res) => {
        WHERE LOWER(TRIM(role_code)) = ? AND (hospital_id IS NULL OR TRIM(hospital_id) = '') ORDER BY sort_order, id`,
       [role]
     ).rows;
-    if (!rows.length && (role === 'head_nurse' || role === 'nurse')) {
+    // کد مستعار (و سرپرستار) وظایف کد اصلی را می‌گیرد؛ قبلاً فقط nurse/head_nurse
+    // به staff_nurse برمی‌گشت و بقیه مستعارها (مثل مسئول ایمنی) خالی می‌ماندند.
+    const fallbackRole = role === 'head_nurse' ? 'staff_nurse' : canonicalRole(role);
+    if (!rows.length && fallbackRole && fallbackRole !== role) {
       rows = query(
         `SELECT duty_text, source, source_url, is_custom FROM role_legal_duties
-         WHERE LOWER(TRIM(role_code)) = 'staff_nurse' AND (hospital_id IS NULL OR TRIM(hospital_id) = '') ORDER BY sort_order, id`
+         WHERE LOWER(TRIM(role_code)) = ? AND (hospital_id IS NULL OR TRIM(hospital_id) = '') ORDER BY sort_order, id`,
+        [fallbackRole]
       ).rows;
     }
     res.json({ role_code: role, custom: own.length > 0, duties: rows });

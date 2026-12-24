@@ -30,20 +30,34 @@ function renderFormBuilder() {
   window.FB_FIELDS = [];
 }
 
+function fbParseOptions(text) {
+  const seen = new Set(); const out = [];
+  for (const raw of String(text || '').split(/[\n,،;؛]+/)) {
+    const opt = raw.trim();
+    if (opt && !seen.has(opt)) { seen.add(opt); out.push(opt); }
+  }
+  return out;
+}
+
+let FB_SEQ = 0;
 function fbAddField(type) {
-  const id = 'f_' + Date.now();
-  window.FB_FIELDS.push({ id, type, title: 'فیلد ' + type });
+  // Date.now به‌تنهایی در کلیک‌های سریع تکراری می‌شد و فیلد قبلی را در اسکیما بازنویسی می‌کرد
+  const id = 'f_' + Date.now() + '_' + (++FB_SEQ);
+  const field = { id, type, title: 'فیلد ' + type };
+  if (type === 'select') field.optionsText = 'گزینه ۱\nگزینه ۲\nگزینه ۳';
+  window.FB_FIELDS.push(field);
   fbRenderFields();
 }
 
 function fbRenderFields() {
   const box = $('fb_fields');
   box.innerHTML = window.FB_FIELDS.map((f, i) => `
-    <div style="display:flex; gap:10px; margin-bottom:10px; align-items:center;">
+    <div style="display:flex; gap:10px; margin-bottom:10px; align-items:center; flex-wrap:wrap;">
       <span>نوع: ${f.type}</span>
       <input type="text" value="${esc(f.title)}" onchange="window.FB_FIELDS[${i}].title=this.value" placeholder="عنوان فیلد">
-      <label><input type="checkbox" onchange="window.FB_FIELDS[${i}].required=this.checked"> اجباری</label>
+      <label><input type="checkbox" ${f.required ? 'checked' : ''} onchange="window.FB_FIELDS[${i}].required=this.checked"> اجباری</label>
       <button class="btn btn-r btn-sm" onclick="window.FB_FIELDS.splice(${i},1);fbRenderFields()">حذف</button>
+      ${f.type === 'select' ? `<textarea rows="3" style="flex-basis:100%" placeholder="هر گزینه در یک خط" onchange="window.FB_FIELDS[${i}].optionsText=this.value">${esc(f.optionsText || '')}</textarea>` : ''}
     </div>
   `).join('');
 }
@@ -61,7 +75,10 @@ async function fbSaveForm() {
 
   const uiSchema = {};
 
+  if (!window.FB_FIELDS.length) return alert('دست‌کم یک فیلد به فرم اضافه کنید');
   for (const f of window.FB_FIELDS) {
+    if (!String(f.title || '').trim()) return alert('عنوان همه فیلدها را وارد کنید');
+    if (f.type === 'select' && !fbParseOptions(f.optionsText).length) return alert('برای فیلد لیست «' + f.title + '» دست‌کم یک گزینه وارد کنید');
     let propType = 'string';
     if (f.type === 'number') propType = 'number';
     if (f.type === 'checkbox') propType = 'boolean';
@@ -69,9 +86,9 @@ async function fbSaveForm() {
     schema.properties[f.id] = { type: propType, title: f.title };
     
     if (f.type === 'textarea') uiSchema[f.id] = { 'ui:widget': 'textarea' };
-    if (f.type === 'jalali-date') uiSchema[f.id] = { 'ui:widget': 'jalali-date' };
+    if (f.type === 'jalali-date') { uiSchema[f.id] = { 'ui:widget': 'jalali-date' }; schema.properties[f.id].format = 'jalali-date'; }
     if (f.type === 'select') {
-      schema.properties[f.id].enum = ['گزینه ۱', 'گزینه ۲', 'گزینه ۳'];
+      schema.properties[f.id].enum = fbParseOptions(f.optionsText);
       uiSchema[f.id] = { 'ui:widget': 'select' };
     }
     
@@ -91,3 +108,5 @@ async function fbSaveForm() {
     alert('خطا در ذخیره فرم: ' + e.message);
   }
 }
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { fbParseOptions };

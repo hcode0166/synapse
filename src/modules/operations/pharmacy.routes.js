@@ -240,9 +240,29 @@ const MD2_EDU_RESOURCES = {
 };
 const MD2_ADMIN_RESOURCES = {
   adminforms: { table: 'admin_forms', fa: 'فرم‌های اداری', fields: ['form_code', 'title', 'category', 'fields_json', 'status'], order: 'title ASC',
+    staffRead: true,
     validate: (r) => (r.title ? null : 'عنوان فرم الزامی است') },
   formsubs: { table: 'admin_form_submissions', fa: 'ثبت‌های اداری', fields: ['form_id', 'data_json', 'submitted_by'], order: 'created_at DESC',
-    validate: (r) => (r.form_id ? null : 'فرم الزامی است') },
+    staffRead: true, staffCreate: true, ownOnlyField: 'submitted_by',
+    validate: (r, req) => {
+      if (!r.form_id) return 'فرم الزامی است';
+      let form;
+      try {
+        form = req && req.hospitalId
+          ? query('SELECT fields_json FROM admin_forms WHERE id = ? AND hospital_id = ?', [r.form_id, req.hospitalId]).rows[0]
+          : query('SELECT fields_json FROM admin_forms WHERE id = ?', [r.form_id]).rows[0];
+      } catch (e) { form = null; }
+      if (!form) return 'فرم انتخاب‌شده یافت نشد';
+      let data;
+      try { data = JSON.parse(r.data_json || ''); } catch (e) { return 'پاسخ فرم معتبر نیست'; }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return 'پاسخ فرم معتبر نیست';
+      let allowed = [];
+      try { allowed = (JSON.parse(form.fields_json || '[]') || []).map(f => f && f.k).filter(Boolean); } catch (e) { allowed = []; }
+      const unknown = Object.keys(data).filter(k => !allowed.includes(k));
+      if (unknown.length) return 'فیلد ناشناخته در پاسخ فرم: ' + unknown.join('، ');
+      if (!Object.values(data).some(v => String(v == null ? '' : v).trim())) return 'دست‌کم یک فیلد فرم را پر کنید';
+      return null;
+    } },
 };
 const MD2_SHIFT_RESOURCES = {
   handovers: { table: 'shift_handovers', fa: 'تحویل شیفت', fields: ['ward', 'handover_date', 'from_shift', 'to_shift', 'summary', 'issues'], order: 'handover_date DESC',

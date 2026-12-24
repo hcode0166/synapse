@@ -437,7 +437,7 @@
               <div>
                 <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;">
                   <span style="color:var(--td);">درصد تحقق مصوبات:</span>
-                  <span class="committee-gauge-val">${c.percent}٪</span>
+                  <span class="committee-gauge-val">${fa(c.percent)}٪</span>
                 </div>
                 <div style="height:6px; background:rgba(255,255,255,0.08); border-radius:4px; overflow:hidden;">
                   <div style="width:${c.percent}%; height:100%; background:${c.percent >= 85 ? 'var(--ok)' : 'var(--gd)'}; border-radius:4px;"></div>

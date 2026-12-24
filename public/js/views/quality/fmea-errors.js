@@ -361,7 +361,7 @@ function drawCertList(){
           <td style="white-space:nowrap">${certExpiryCell(c)}</td>
           <td><span class="bdg ${CERT_STATUS_BDG[c.effective_status]||'b2'}">${CERT_STATUS_FA[c.effective_status]||c.effective_status}</span></td>
           <td style="font-size:11px">${c.section_id?esc(fixText(c.section_title||c.section_code||'')):'—'}</td>
-          <td style="white-space:nowrap">${c.file_path?`<a href="/synapse/api/certifications/${c.id}/file" target="_blank" style="color:var(--gdl)">⤓ ${esc(c.file_name||'دریافت')}</a>`:'—'}</td>
+          <td style="white-space:nowrap">${c.file_path?`<a href="/synapse/api/certifications/${c.id}/file" target="_blank" rel="noopener noreferrer" style="color:var(--gdl)">⤓ ${esc(c.file_name||'دریافت')}</a>`:'—'}</td>
           <td style="white-space:nowrap">
             ${canManageCerts()?`<button class="tgl" onclick="editCert('${c.id}')">ویرایش</button>
             <button class="tgl" onclick="removeCert('${c.id}')">حذف</button>`:'—'}
@@ -410,7 +410,7 @@ function drawCertForm(){
         <textarea id="cf2_note" rows="2">${esc(certVal('note'))}</textarea></div>
       <div class="docsec"><div class="docsl">تصویر/فایل گواهینامه (JPG/PNG/WEBP/PDF)</div>
         <div class="docsv">
-          ${c&&c.file_path?`<div style="margin-bottom:6px"><a href="/synapse/api/certifications/${c.id}/file" target="_blank" style="color:var(--gdl)">⤓ ${esc(c.file_name||'فایل فعلی')}</a></div>`:''}
+          ${c&&c.file_path?`<div style="margin-bottom:6px"><a href="/synapse/api/certifications/${c.id}/file" target="_blank" rel="noopener noreferrer" style="color:var(--gdl)">⤓ ${esc(c.file_name||'فایل فعلی')}</a></div>`:''}
           <input type="file" id="cf2_file" accept=".jpg,.jpeg,.png,.webp,.pdf"></div></div>
       <div style="margin-top:12px"><button class="btn btn-g" onclick="saveCert()">ذخیره</button></div>
     </div>

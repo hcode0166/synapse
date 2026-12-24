@@ -4,6 +4,8 @@
  * اصل حاکم: فهرست محورهای هر نقش باید دربرگیرنده‌ی همه‌ی محورهایی باشد که سنجه‌های
  * آن‌ها در ستون accreditation_sections.responsible_role به همان نقش نسبت داده شده‌اند.
  */
+const { canonicalRole } = require('./role-registry');
+
 const ROLE_AXES = {
   // نقش‌های با دید کامل (دارای مجوز view_all_dashboards)
   admin: '*',
@@ -64,7 +66,10 @@ const ROLE_AXES = {
  * @returns {'*'|string[]}
  */
 function scopeFor(roleCode, permissions) {
-  const sc = ROLE_AXES[roleCode];
+  // کد مستعار باید همان دامنه کد اصلی را بگیرد؛ وگرنه مثلاً
+  // safety_officer فقط ۳ محور می‌دید ولی patient_safety_officer هر ۹ محور را.
+  const canonical = canonicalRole(roleCode);
+  const sc = ROLE_AXES[canonical || roleCode];
   if (sc !== undefined) return sc;
   return (permissions || []).includes('view_all_dashboards') ? '*' : [];
 }

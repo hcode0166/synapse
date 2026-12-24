@@ -7,16 +7,19 @@ const { authRequired, requirePermission, requireAnyPermission, hospitalScope } =
 const { logAction } = require('../../middleware/audit');
 const { uuid } = require('../../utils/db');
 
-const _crudHasUpdatedAt = {};
-function crudHasUpdatedAt(table) {
-  if (_crudHasUpdatedAt[table] === undefined) {
+const _crudTableCols = {};
+function crudTableCols(table) {
+  if (!_crudTableCols[table]) {
     try {
-      _crudHasUpdatedAt[table] = query(`PRAGMA table_info(${table})`).rows.some(r => r.name === 'updated_at');
+      _crudTableCols[table] = new Set(query(`PRAGMA table_info(${table})`).rows.map(r => r.name));
     } catch (e) {
-      _crudHasUpdatedAt[table] = false;
+      _crudTableCols[table] = new Set();
     }
   }
-  return _crudHasUpdatedAt[table];
+  return _crudTableCols[table];
+}
+function crudHasUpdatedAt(table) {
+  return crudTableCols(table).has('updated_at');
 }
 
 function crudNormalize(def, body) {
@@ -65,12 +68,24 @@ function mountCrud(router, prefix, RESOURCES, viewPerm, managePerm, tag) {
     return def;
   };
 
-  router.get(`/${prefix}/:res`, authRequired, requireAnyPermission(viewPerm, managePerm), hospitalScope, (req, res) => {
+  const hasAnyPerm = (req, ...perms) => {
+    const up = (req.user && req.user.permissions) || [];
+    return up.includes('*') || perms.some(p => p && up.includes(p));
+  };
+
+  router.get(`/${prefix}/:res`, authRequired, hospitalScope, (req, res) => {
     const def = defOr404(req, res);
     if (!def) return;
+    if (!def.staffRead && !hasAnyPerm(req, viewPerm, managePerm)) {
+      return res.status(403).json({ error: 'دسترسی ندارید' });
+    }
     try {
       const where = ['hospital_id = ?'];
       const params = [req.hospitalId];
+      if (def.ownOnlyField && !hasAnyPerm(req, viewPerm, managePerm)) {
+        where.push(`${def.ownOnlyField} = ?`);
+        params.push(req.user.id);
+      }
       for (const f of def.fields) {
         if (req.query[f] !== undefined && req.query[f] !== '') {
           where.push(`${f} = ?`);
@@ -99,9 +114,12 @@ function mountCrud(router, prefix, RESOURCES, viewPerm, managePerm, tag) {
     }
   });
 
-  router.post(`/${prefix}/:res`, authRequired, requirePermission(managePerm), hospitalScope, async (req, res) => {
+  router.post(`/${prefix}/:res`, authRequired, hospitalScope, async (req, res) => {
     const def = defOr404(req, res);
     if (!def) return;
+    if (!def.staffCreate && !hasAnyPerm(req, managePerm)) {
+      return res.status(403).json({ error: 'دسترسی ندارید' });
+    }
     let r;
     try {
       r = crudNormalize(def, req.body);
@@ -109,7 +127,10 @@ function mountCrud(router, prefix, RESOURCES, viewPerm, managePerm, tag) {
       if (err && err.httpStatus) return res.status(err.httpStatus).json({ error: err.message });
       throw err;
     }
-    const bad = def.validate ? def.validate(r) : null;
+    if (def.fields.includes('submitted_by') && (!r.submitted_by || !hasAnyPerm(req, managePerm))) {
+      r.submitted_by = req.user.id;
+    }
+    const bad = def.validate ? def.validate(r, req) : null;
     if (bad) return res.status(400).json({ error: bad });
     try {
       const id = uuid();
@@ -128,9 +149,16 @@ function mountCrud(router, prefix, RESOURCES, viewPerm, managePerm, tag) {
       } catch (e) {
         if (!r.tracking_code) r.tracking_code = 'TCK-' + Date.now().toString(36).toUpperCase();
       }
-      query(`INSERT INTO ${def.table} (id, hospital_id, ${def.fields.join(', ')}, created_by)
-        VALUES (${new Array(def.fields.length + 3).fill('?').join(', ')})`,
-        [id, req.hospitalId, ...def.fields.map(f => r[f]), req.user.id]);
+      const cols = crudTableCols(def.table);
+      const insertCols = ['id', 'hospital_id', ...def.fields];
+      const insertVals = [id, req.hospitalId, ...def.fields.map(f => r[f])];
+      if (cols.has('created_by') && !def.fields.includes('created_by')) {
+        insertCols.push('created_by');
+        insertVals.push(req.user.id);
+      }
+      query(`INSERT INTO ${def.table} (${insertCols.join(', ')})
+        VALUES (${new Array(insertCols.length).fill('?').join(', ')})`,
+        insertVals);
       await logAction({
         hospitalId: req.hospitalId,
         userId: (req.previewAdmin && req.previewAdmin.id) || req.user.id,

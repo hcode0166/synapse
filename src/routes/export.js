@@ -30,6 +30,7 @@ const kpiCommitteeBridge = require('../services/kpi-committee-bridge');
 const cleanBullet = (v) => (typeof v === 'string' ? v.replace(/[\uf0a7\uf0b7]/g, ' • ') : v);
 // چرا: سال سنجه‌ها شمسی است (۱۴۰۴/۱۴۰۵) — پیش‌فرض میلادی خروجی خالی می‌داد.
 const { todayJalali, toJalali } = require('../config/jalali');
+const { canonicalRole } = require('../config/role-registry');
 
 const ROLE_FA = {
   admin: 'مدیر سیستم / ادمین',
@@ -68,6 +69,20 @@ const ROLE_FA = {
   maternity_supervisor: 'مسئول زایشگاه و مادر و نوزاد',
   outpatient_manager: 'مسئول درمانگاه و سرپایی',
   cssd_officer: 'مسئول استریلیزاسیون (CSSD)',
+  // نقش‌های اصلی رجیستری که در این جدول نبودند و در خروجی اکسل با کد
+  // انگلیسی خام چاپ می‌شدند؛ برچسب‌ها هم‌خوان با ROLE_FA فرانت‌اند.
+  quality_control_manager: 'مدیر بهبود کیفیت',
+  accreditation_manager: 'مدیر اعتباربخشی',
+  technical_officer: 'مسئول فنی',
+  nutrition_manager: 'مدیر تغذیه',
+  financial_manager: 'مدیر مالی',
+  accounting_manager: 'مدیر حسابداری',
+  medical_equipment_engineer: 'مسئول مهندسی تجهیزات پزشکی',
+  logistics_manager: 'مدیر خدمات پشتیبانی',
+  pharmacist: 'داروساز',
+  blood_bank: 'مسئول بانک خون',
+  disaster_officer: 'مسئول بحران و بلایا',
+  anonymous_reporter: 'گزارش‌دهنده ناشناس',
   all: 'همه نقش‌ها',
 };
 
@@ -89,7 +104,8 @@ function roleLabel(code, roleMap) {
     .split(/[,،/|]+/)
     .map((part) => {
       const k = part.trim();
-      return map[k] || ROLE_FA[k] || k;
+      const canon = canonicalRole(k);
+      return map[k] || ROLE_FA[k] || (canon && (map[canon] || ROLE_FA[canon])) || k;
     })
     .filter(Boolean)
     .join('، ') || '—';
@@ -126,8 +142,8 @@ router.get('/export/measures.xlsx', authRequired,
   hospitalScope, async (req, res) => {
   try {
     const year = req.query.year || todayJalali().jy;
-    const rows = query(`
-      SELECT s.code, s.title, s.responsible_role, s.measure_level, s.weight_multiplier,
+    const allRows = query(`
+      SELECT s.id, s.code, s.title, s.responsible_role, s.measure_level, s.weight_multiplier,
              CASE WHEN s.patient_safety_flag = 1 THEN 'بله' ELSE 'خیر' END as safety,
              COALESCE(ms.status, 'not_reviewed') as status,
              ms.internal_status, ms.external_status, ms.na_reason, ms.notes
@@ -136,6 +152,13 @@ router.get('/export/measures.xlsx', authRequired,
       WHERE s.level_type = 'measure'
       ORDER BY s.code
     `, [req.hospitalId, year]).rows;
+    // دامنه‌ی سمت: همان قاعده‌ی درخت اعتباربخشی (tree.routes.js) — سمت محدود فقط سنجه‌های خودش را می‌گیرد
+    const { scopeFor, measureAllowed, loadOverrides } = require('../modules/common');
+    const xScope = scopeFor(req.user.role_code, req.user.permissions);
+    const xOv = loadOverrides(req.user.id);
+    const rows = allRows.filter(r => measureAllowed(xScope, r, xOv));
+    rows.forEach(r => { delete r.id; });
+    res.setHeader('X-Export-Row-Count', String(rows.length));
 
     // ترجمه وضعیت
     const STATUS_FA = {
@@ -342,12 +365,24 @@ router.get('/export/checklists/:id.xlsx', authRequired,
 
 // ==================== تاریخچه وضعیت سنجه ====================
 
+function ensureMeasureInRoleScope(req, measureId) {
+  const { scopeFor, measureAllowed, loadOverrides } = require('../modules/common');
+  const m = query("SELECT id, code FROM accreditation_sections WHERE id = ? AND level_type = 'measure'", [measureId]).rows[0];
+  if (!m) return { code: 404, error: 'سنجه یافت نشد' };
+  const scope = scopeFor(req.user.role_code, req.user.permissions);
+  if (!measureAllowed(scope, m, loadOverrides(req.user.id))) {
+    return { code: 403, error: 'این سنجه خارج از دامنه دسترسی سمت شماست' };
+  }
+  return null;
+}
+
 // --- GET /api/measures/:id/history — لیست تغییرات وضعیت یک سنجه ---
-// گارد: خانواده‌ی درخت (این داده در جزئیاتِ سنجه، داخل همان نما نمایش داده می‌شود).
 router.get('/measures/:id/history', authRequired,
   requireAnyPermission('view_accreditation_full_tree', 'edit_measure_status', 'view_measure_status_readonly'),
   hospitalScope, (req, res) => {
   try {
+    const bad = ensureMeasureInRoleScope(req, req.params.id);
+    if (bad) return res.status(bad.code).json({ error: bad.error });
     const rows = query(`
       SELECT msh.id, msh.old_status, msh.new_status, msh.changed_at, msh.note,
              u.full_name as changed_by_name
@@ -357,7 +392,6 @@ router.get('/measures/:id/history', authRequired,
       ORDER BY msh.changed_at DESC
     `, [req.params.id, req.hospitalId]).rows;
 
-    // ترجمه وضعیت‌ها برای فرانت
     const STATUS_FA = {
       'full_compliant': 'تطابق کامل', 'partial': 'تطابق جزئی',
       'non_compliant': 'عدم تطابق', 'not_reviewed': 'بررسی نشده',
@@ -376,11 +410,12 @@ router.get('/measures/:id/history', authRequired,
 });
 
 // --- GET /api/measures/:id/trend — داده‌ی روند ماه‌به‌ماه ---
-// گارد: همان خانواده‌ی درخت (نمودارِ روند در جزئیاتِ سنجه).
 router.get('/measures/:id/trend', authRequired,
   requireAnyPermission('view_accreditation_full_tree', 'edit_measure_status', 'view_measure_status_readonly'),
   hospitalScope, (req, res) => {
   try {
+    const bad = ensureMeasureInRoleScope(req, req.params.id);
+    if (bad) return res.status(bad.code).json({ error: bad.error });
     const rows = query(`
       SELECT msh.new_status as status, msh.changed_at,
              strftime('%Y-%m', msh.changed_at) as month
@@ -389,7 +424,6 @@ router.get('/measures/:id/trend', authRequired,
       ORDER BY msh.changed_at ASC
     `, [req.params.id, req.hospitalId]).rows;
 
-    // تبدیل وضعیت به امتیاز عددی (برای نمودار)
     const SCORE = { 'full_compliant': 3, 'partial': 2, 'non_compliant': 1, 'not_reviewed': 0, 'not_applicable': null };
     const trend = rows.map(r => ({
       month: r.month,

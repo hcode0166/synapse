@@ -68,8 +68,7 @@
     if (MX.level && String(m.l) !== MX.level) return false;
     if (MX.safe && !m.f) return false;
     if (!MX.q) return true;
-    var q = MX.q.toLowerCase();
-    return (m.c + ' ' + m.s).toLowerCase().indexOf(q) !== -1;
+    return U.matchQ(m.c + ' ' + m.s, MX.q);
   }
 
   function measureRow(m) {

@@ -37,6 +37,7 @@ const { query } = require('../config/database-sqlite');
 const { dutiesFor, CADENCE_FA } = require('./role-duties');
 const { reminderItemsFor } = require('./reminders');
 const { todayJalali, jalaliMonthRange } = require('../config/jalali');
+const { codesForAny } = require('../config/role-registry');
 
 // شمارشِ امن: جدولی که هنوز مهاجرتش اجرا نشده نباید کلِ صفحه را بترکاند.
 function c(sql, params) {
@@ -63,11 +64,17 @@ const SIGNALS = [
   { key: 'my_measures_empty', bucket: 'month', perms: null, page: 'measures',
     title: '{n} سنجه‌ی زیر مسئولیت شما هنوز وضعیت ندارد',
     why: 'هر سنجه‌ی بی‌وضعیت در ارزیابی «رعایت‌نشده» حساب می‌شود',
-    n: (h, u, ctx) => !ctx.roleCode ? 0 : c(
-      `SELECT COUNT(*) c FROM accreditation_sections m
-       WHERE m.level_type = 'measure' AND m.responsible_role = ?
-         AND NOT EXISTS (SELECT 1 FROM measure_status s
-           WHERE s.measure_id = m.id AND s.hospital_id = ?)`, [ctx.roleCode, h]) },
+    // مسئول سنجه ممکن است با شکل دیگر کد (اصلی/مستعار) ذخیره شده باشد؛
+    // تطابق دقیق سنجه‌های بی‌وضعیت سمت را از «کار من» جا می‌انداخت.
+    n: (h, u, ctx) => {
+      if (!ctx.roleCode) return 0;
+      const codes = codesForAny(ctx.roleCode);
+      return c(
+        `SELECT COUNT(*) c FROM accreditation_sections m
+         WHERE m.level_type = 'measure' AND m.responsible_role IN (${codes.map(() => '?').join(',')})
+           AND NOT EXISTS (SELECT 1 FROM measure_status s
+             WHERE s.measure_id = m.id AND s.hospital_id = ?)`, [...codes, h]);
+    } },
 
   { key: 'committee_actions_overdue', bucket: 'today', perms: ['view_committees', 'manage_committees'], page: 'committees',
     title: '{n} مصوبه‌ی کمیته با مهلتِ گذشته',

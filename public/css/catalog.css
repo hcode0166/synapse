@@ -396,10 +396,12 @@ table.cmp tbody tr{transition:background .18s}
 table.cmp tbody tr:hover{background:rgba(255,255,255,.025)}
 table.cmp tbody tr:last-child td{border-bottom:0}
 table.cmp td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* اعداد منفی/درصد/ترکیبی در متن راست‌چین: جداسازی جهت‌دار تا علامت جابه‌جا نشود */
+.ltr-num{direction:ltr;unicode-bidi:isolate}
 table.cmp td.v5{color:var(--sub)}
 table.cmp td.v6{color:var(--gold2);font-weight:800;text-shadow:0 0 22px rgba(231,196,119,.18)}
 table.cmp td.ch{color:var(--teal);font-weight:700;white-space:nowrap}
-.cmp-note{color:var(--faint);font-size:.75rem;margin-top:13px;line-height:2}
+.cmp-note{color:var(--sub);font-size:.8rem;margin-top:13px;line-height:2}
 
 /* ---------- دمو ---------- */
 .demo-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:24px;align-items:start}

@@ -21,6 +21,7 @@
 const { query } = require('../config/database-sqlite');
 const { todayJalali, JMONTHS, tehranTodayStr } = require('../config/jalali');
 const { COMMITTEES } = require('../../database/seed-committees');
+const { codesForCanonical } = require('../config/role-registry');
 
 // هر گام: key پایدار، عنوان و توضیح دقیق (با نام فیلد/دکمه‌ی مشخص در صورت لزوم)، مرحله‌ی
 // زمانی نسبی (ماه اول/سه‌ماهه‌ی اول/...)، صفحه‌ی مقصد + در صورت امکان فیلد مقصد برای
@@ -110,8 +111,12 @@ function buildMilestonesRaw() {
       desc: 'در «مدیریت کاربران»، روی «افزودن کاربر» بزنید و برای هر همکاری که باید در این سامانه ثبت انجام دهد (سرپرستار، سوپروایزر، مسئول واحد و…) یک حساب با نقش درست بسازید. تا وقتی کاربران واقعی وارد نشده‌اند، ثبت داده عملاً به‌دوش یک نفر می‌افتد.',
       page: 'users', permission: 'manage_users',
       progress(hospitalId) {
+        // مدیر سیستم (کد اصلی و نام مستعارش) «همکار افزوده‌شده» شمرده نمی‌شود؛
+        // قبلاً فقط نام مستعار حذف می‌شد و کد اصلی آستانه را پر می‌کرد.
+        const adminCodes = codesForCanonical('admin');
         const have = query(`SELECT COUNT(*) c FROM users u JOIN roles r ON u.role_id = r.id
-          WHERE u.hospital_id = ? AND r.code != 'hospital_admin'`, [hospitalId]).rows[0].c;
+          WHERE u.hospital_id = ? AND r.code NOT IN (${adminCodes.map(() => '?').join(',')})`,
+          [hospitalId, ...adminCodes]).rows[0].c;
         return { have, total: 3 }; // آستانه‌ی نمادین «تیم حداقلی» — نه سقف واقعی
       },
       done(hospitalId) {

@@ -26,7 +26,7 @@ const CreateFormVersionSchema = z.object({
 const UpdateFormPermissionsSchema = z.object({
   permissions: z.array(z.object({
     role_code: z.string(),
-    can_view: z.boolean().default(true),
+    can_view: z.boolean().default(false), // fail-closed: نبودِ مقدار یعنی عدم دسترسی، مثل بقیه مجوزها
     can_fill: z.boolean().default(false),
     can_edit: z.boolean().default(false),
     can_approve: z.boolean().default(false),

@@ -1,7 +1,7 @@
 /**
  * موتور هوشمند تصمیم‌گیرنده اعتباربخشی و برنامه‌ریز وظایف سمتی (نسل ششم — فاز ۵)
  * =========================================================================
- * - پوشش کامل تمامی سمت‌های فعال بیمارستان (۲۵ سمت تخصصی و بالینی)
+ * - پوشش کامل تمامی سمت‌های اصلی رجیستری نقش‌ها (۳۱ سمت)
  * - منطبق بر کدهای رسمی ویرایش ششم (۳ فصل الف/ب/ج · ۱۸ محور · ۳۹۵ سنجه)
  * - استخراج سنجه‌های در معرض خطر بر اساس responsible_role واقعی هر سمت + محورهای اصلی
  * - تشخیص دقیق «انطباق کامل فاقد مدرک شاهد» (رفع باگ وضعیت compliant -> full_compliant)
@@ -9,6 +9,7 @@
 'use strict';
 
 const { query } = require('../config/database-sqlite');
+const { canonicalRole: registryCanonicalRole, codesForCanonical } = require('../config/role-registry');
 const { todayJalali, jalaliYearRange, jalaliMonthRange, tehranNow, tehranTodayStr } = require('../config/jalali');
 
 function countSafe(sql, params) {
@@ -476,27 +477,132 @@ const ROLE_ACCREDITATION_MAP = {
       { key: 'log_yearly_safety', title: 'ارزیابی ایمنی غیرسازه‌ای و بازنگری قراردادهای پشتیبانی', desc: 'تکمیل چک‌لیست ایمنی ساختمان و تأییدیه آتش‌نشانی (الف-2-2).', page: 'disaster', measureCode: 'الف-2-2-4', priority: 'critical' },
     ],
   },
+
+  // شش سمت اصلی زیر در نقشه نبودند و به نقشه مدیر داخلی می‌افتادند
+  // (عنوان، محور و وظایف مدیر داخلی)؛ محور اصلی هرکدام همان دامنه
+  // role-axes خودش است.
+  pharmacist: {
+    title: 'داروساز',
+    primaryAxes: ['ب-6'],
+    dailyDuties: [
+      { key: 'pha_daily_highalert', title: 'پایش داروهای پرخطر و مشابه‌نام/مشابه‌شکل', desc: 'کنترل انبارش، برچسب‌گذاری و دسترسی داروهای پرخطر و زنجیره سرد داروخانه (ب-6-1).', page: 'pharmacy', measureCode: 'ب-6-1-1', priority: 'critical' },
+    ],
+    weeklyDuties: [
+      { key: 'pha_weekly_adr', title: 'بررسی عوارض دارویی (ADR) و فراخوان‌های دارویی', desc: 'ثبت و پیگیری عوارض ناخواسته دارو و اجرای فراخوان‌های ابلاغی (ب-6-1).', page: 'pharmacy', measureCode: 'ب-6-1-2', priority: 'high' },
+    ],
+    monthlyDuties: [
+      { key: 'pha_monthly_formulary', title: 'بازبینی فرمولاری و کمبودهای دارویی', desc: 'به‌روزرسانی فهرست فرمولاری و پیگیری تأمین داروهای کمبودی (ب-6-1).', page: 'pharmacy', measureCode: 'ب-6-1-3', priority: 'high' },
+    ],
+    yearlyDuties: [
+      { key: 'pha_yearly_measures', title: 'به‌روزرسانی سنجه‌های مدیریت دارویی و شواهد آن', desc: 'ثبت وضعیت سنجه‌های محور دارو و بارگذاری شواهد انبارش و توزیع ایمن (ب-6).', page: 'measures', measureCode: 'ب-6-1-4', priority: 'medium' },
+    ],
+  },
+
+  lab_manager: {
+    title: 'مسئول آزمایشگاه',
+    primaryAxes: ['ب-8'],
+    dailyDuties: [
+      { key: 'lab_daily_critical', title: 'پایش مقادیر بحرانی و گزارش‌دهی به‌موقع نتایج', desc: 'اطمینان از اطلاع‌رسانی نتایج بحرانی آزمایش به پزشک معالج در مهلت مقرر (ب-8-3).', page: 'lab', measureCode: 'ب-8-3-1', priority: 'critical' },
+    ],
+    weeklyDuties: [
+      { key: 'lab_weekly_sampling', title: 'ممیزی نمونه‌گیری و پذیرش نمونه‌های آزمایشگاه', desc: 'بررسی رد نمونه، برچسب‌گذاری و شرایط انتقال نمونه‌ها (ب-8-1).', page: 'lab', measureCode: 'ب-8-1-1', priority: 'high' },
+    ],
+    monthlyDuties: [
+      { key: 'lab_monthly_qc', title: 'ثبت کنترل کیفی داخلی و خارجی آزمایشگاه', desc: 'ثبت نتایج کنترل کیفی ماه و اقدام اصلاحی موارد خارج از محدوده (ب-8-2).', page: 'lab', measureCode: 'ب-8-2-1', priority: 'critical' },
+    ],
+    yearlyDuties: [
+      { key: 'lab_yearly_calibration', title: 'کالیبراسیون تجهیزات و به‌روزرسانی سنجه‌های آزمایشگاه', desc: 'تکمیل سوابق کالیبراسیون و ثبت وضعیت سنجه‌های محور آزمایشگاه (ب-8).', page: 'measures', measureCode: 'ب-8-2-2', priority: 'medium' },
+    ],
+  },
+
+  imaging_manager: {
+    title: 'مسئول تصویربرداری',
+    primaryAxes: ['ب-7'],
+    dailyDuties: [
+      { key: 'img_daily_safety', title: 'پایش ایمنی پرتو بیماران و کارکنان تصویربرداری', desc: 'کنترل حفاظ‌گذاری، علائم هشدار و رعایت اصول ایمنی پرتو در شیفت (ب-7-1).', page: 'imaging', measureCode: 'ب-7-1-1', priority: 'critical' },
+    ],
+    weeklyDuties: [
+      { key: 'img_weekly_readiness', title: 'ممیزی آمادگی بیماران برای تصویربرداری', desc: 'بررسی آموزش و آماده‌سازی بیمار پیش از انجام تصویربرداری (ب-7-2).', page: 'imaging', measureCode: 'ب-7-2-1', priority: 'high' },
+    ],
+    monthlyDuties: [
+      { key: 'img_monthly_qc', title: 'ثبت کنترل کیفی دستگاه‌ها و دزیمتری پرسنل', desc: 'ثبت کنترل کیفی دستگاه‌ها و خوانش دزیمتری ماهانه پرسنل و پیگیری موارد غیرمجاز (ب-7-3).', page: 'imaging', measureCode: 'ب-7-3-1', priority: 'critical' },
+    ],
+    yearlyDuties: [
+      { key: 'img_yearly_measures', title: 'به‌روزرسانی سنجه‌های تصویربرداری و ایمنی پرتو', desc: 'ثبت وضعیت سنجه‌های محور تصویربرداری و بارگذاری شواهد ایمنی پرتو (ب-7).', page: 'measures', measureCode: 'ب-7-3-2', priority: 'medium' },
+    ],
+  },
+
+  blood_bank: {
+    title: 'مسئول بانک خون',
+    primaryAxes: ['ب-8'],
+    dailyDuties: [
+      { key: 'bb_daily_coldchain', title: 'کنترل زنجیره سرد و موجودی کیسه‌های خون', desc: 'کنترل دمای یخچال خون، موجودی و تاریخ انقضای فرآورده‌ها (ب-8-4).', page: 'blood', measureCode: 'ب-8-4-1', priority: 'critical' },
+    ],
+    weeklyDuties: [
+      { key: 'bb_weekly_crossmatch', title: 'ممیزی کراس‌مچ و تحویل خون به بخش‌ها', desc: 'بررسی تطابق نمونه و کیسه و مستندسازی تحویل فرآورده‌های خونی (ب-8-5).', page: 'blood', measureCode: 'ب-8-5-1', priority: 'high' },
+    ],
+    monthlyDuties: [
+      { key: 'bb_monthly_hemovigilance', title: 'گزارش هموویژیلانس و عوارض انتقال خون', desc: 'ثبت و تحلیل عوارض تزریق خون و اقدامات اصلاحی آن (ب-8-6).', page: 'blood', measureCode: 'ب-8-6-1', priority: 'critical' },
+    ],
+    yearlyDuties: [
+      { key: 'bb_yearly_measures', title: 'به‌روزرسانی سنجه‌های طب انتقال خون', desc: 'ثبت وضعیت سنجه‌های محور انتقال خون و تکمیل شواهد نظام مراقبت از خون (ب-8).', page: 'measures', measureCode: 'ب-8-6-2', priority: 'medium' },
+    ],
+  },
+
+  disaster_officer: {
+    title: 'مسئول بحران و بلایا',
+    primaryAxes: ['الف-2'],
+    dailyDuties: [
+      { key: 'dis_daily_readiness', title: 'پایش آمادگی پاسخ به حوادث و بلایا', desc: 'کنترل آماده‌به‌کاری تیم واکنش، تجهیزات بحران و مسیرهای تخلیه (الف-2-3).', page: 'disaster', measureCode: 'الف-2-3-1', priority: 'critical' },
+    ],
+    weeklyDuties: [
+      { key: 'dis_weekly_hazards', title: 'پیگیری مخاطرات شناسایی‌شده و اقدامات پیشگیرانه', desc: 'بازبینی ارزیابی خطر و وضعیت رفع مخاطرات ثبت‌شده (الف-2-1).', page: 'disaster', measureCode: 'الف-2-1-1', priority: 'high' },
+    ],
+    monthlyDuties: [
+      { key: 'dis_monthly_eop', title: 'بازبینی برنامه واکنش در بلایا (EOP) و فهرست تماس‌ها', desc: 'به‌روزرسانی برنامه آمادگی، پاسخ و بازیابی و زنجیره فراخوان (الف-2-3).', page: 'disaster', measureCode: 'الف-2-3-2', priority: 'high' },
+    ],
+    yearlyDuties: [
+      { key: 'dis_yearly_drill', title: 'برگزاری مانور آمادگی در بلایا و تحلیل مخاطرات (HVA)', desc: 'اجرای و مستندسازی مانور سالانه و بازنگری تحلیل مخاطرات (الف-2-1).', page: 'disaster', measureCode: 'الف-2-1-5', priority: 'critical' },
+    ],
+  },
+
+  anonymous_reporter: {
+    title: 'گزارش‌دهنده ناشناس',
+    primaryAxes: [],
+    dailyDuties: [
+      { key: 'anon_daily_report', title: 'گزارش ناشناس خطا و وقایع ناخواسته', desc: 'ثبت هر خطا یا واقعه ناخواسته در «گزارش خطا»؛ هدف یافتن علت است، نه مقصر (الف-1-5).', page: 'errors', measureCode: 'الف-1-5-2', priority: 'critical' },
+    ],
+    weeklyDuties: [
+      { key: 'anon_weekly_lessons', title: 'مرور درس‌آموخته‌های ایمنی بیمار', desc: 'مطالعه درس‌آموخته‌های منتشرشده از تحلیل وقایع و به‌کارگیری آن‌ها در شیفت (الف-1-5).', page: 'errors', measureCode: 'الف-1-5-3', priority: 'high' },
+    ],
+    monthlyDuties: [
+      { key: 'anon_monthly_culture', title: 'مشارکت در فرهنگ گزارش‌دهی بدون سرزنش', desc: 'تشویق همکاران به گزارش‌دهی ناشناس و ثبت پیشنهادهای ایمنی (الف-1-5).', page: 'errors', measureCode: 'الف-1-5-5', priority: 'medium' },
+    ],
+    yearlyDuties: [
+      { key: 'anon_yearly_review', title: 'بازبینی سالانه روند گزارش‌دهی خطا', desc: 'مرور روند گزارش‌های ایمنی و مشارکت در سنجش فرهنگ ایمنی بیمار (الف-1-5).', page: 'errors', measureCode: 'الف-1-5-6', priority: 'medium' },
+    ],
+  },
 };
 
-// نگاشت نام‌های مستعار سمت‌ها
-const ROLE_MAP_ALIASES = {
-  nurse: 'staff_nurse',
-  supervisor_clinical: 'clinical_supervisor',
-  quality_manager: 'quality_control_manager',
-  infection_supervisor: 'infection_control_supervisor',
-  breastfeeding: 'breastfeeding_specialist',
-  safety_officer: 'patient_safety_officer',
-  equipment: 'medical_equipment_engineer',
-  him_officer: 'medical_records_manager',
-};
+// حل کد سمت از رجیستری واحد نقش‌ها؛ نقشه محلی قبلی ۳ کد مستعار
+// (hospital_admin/env_health/hr_officer) را نداشت و آن سمت‌ها به
+// نقشه مدیر سیستم می‌افتادند.
+function resolveDecisionRole(roleCode) {
+  return registryCanonicalRole(roleCode) || roleCode;
+}
 
 function getSmartDecisions(roleCode, hospitalId, userId) {
   const periodStarts = getPeriodStarts();
-  const canonicalRole = ROLE_MAP_ALIASES[roleCode] || roleCode;
+  const canonicalRole = resolveDecisionRole(roleCode);
+  const ownerCodes = codesForCanonical(canonicalRole).length ? codesForCanonical(canonicalRole) : [canonicalRole];
+  const ownerPlaceholders = ownerCodes.map(() => '?').join(',');
   const roleCfg = ROLE_ACCREDITATION_MAP[canonicalRole] || ROLE_ACCREDITATION_MAP.admin;
 
   const primaryAxes = roleCfg.primaryAxes || ['الف-1'];
-  const axisFilters = primaryAxes.map((a) => `m.code LIKE '${String(a).replace(/'/g, '')}-%'`).join(' OR ');
+  // سمتی بدون محور (گزارش‌دهنده ناشناس) نباید فیلتر خالی «OR ()» بسازد.
+  const axisFilters = primaryAxes.length
+    ? primaryAxes.map((a) => `m.code LIKE '${String(a).replace(/'/g, '')}-%'`).join(' OR ')
+    : '0';
 
   // ۱. سنجه‌های در معرض خطر: اولویت با سنجه‌های منتسب به responsible_role خود سمت، سپس محورهای اصلی
   const measuresAtRisk = [];
@@ -511,9 +617,9 @@ function getSmartDecisions(roleCode, hospitalId, userId) {
       LEFT JOIN measure_status ms ON ms.measure_id = m.id AND ms.hospital_id = ?
       WHERE m.level_type = 'measure'
         AND COALESCE(ms.status, 'not_reviewed') <> 'not_applicable'
-        AND (m.responsible_role = ? OR (${axisFilters}))
+        AND (m.responsible_role IN (${ownerPlaceholders}) OR (${axisFilters}))
       ORDER BY
-        CASE WHEN m.responsible_role = ? THEN 0 ELSE 1 END,
+        CASE WHEN m.responsible_role IN (${ownerPlaceholders}) THEN 0 ELSE 1 END,
         CASE
           WHEN ms.status = 'non_compliant' THEN 1
           WHEN ms.status = 'not_reviewed' OR ms.status IS NULL THEN 2
@@ -529,7 +635,7 @@ function getSmartDecisions(roleCode, hospitalId, userId) {
         m.code ASC
       LIMIT 8
     `;
-    const rows = query(riskQuery, [hospitalId, hospitalId, canonicalRole, canonicalRole, hospitalId]).rows || [];
+    const rows = query(riskQuery, [hospitalId, hospitalId, ...ownerCodes, ...ownerCodes, hospitalId]).rows || [];
     rows.forEach((r) => {
       let riskLabel = 'بررسی‌نشده';
       let riskClass = 'warn';
@@ -553,7 +659,7 @@ function getSmartDecisions(roleCode, hospitalId, userId) {
         status: r.status,
         patientSafety: !!r.patient_safety_flag,
         weight: Number(r.weight_multiplier) || 1,
-        isDirectOwner: r.responsible_role === canonicalRole,
+        isDirectOwner: ownerCodes.includes(r.responsible_role),
         evidenceCount: Number(r.evidence_count || 0),
         riskLabel,
         riskClass,
@@ -663,5 +769,6 @@ function getSmartDecisions(roleCode, hospitalId, userId) {
 
 module.exports = {
   getSmartDecisions,
+  resolveDecisionRole,
   ROLE_ACCREDITATION_MAP,
 };

@@ -6,7 +6,7 @@
  * policy-engine سطح پایین را می‌سنجیدند؛ این تست مسیرِ واقعیِ HTTP با نشست‌های
  * واقعی را می‌زند: ورود از endpoint لاگینِ کاشی‌ای، سپس درخواست‌های مستقیم.
  *
- * پیش‌نیاز: سرور روی SMOKE_BASE_URL بالا باشد (پیش‌فرض http://127.0.0.1:3311).
+ * پیش‌نیاز: سرور روی SMOKE_BASE_URL بالا باشد (پیش‌فرض http://127.0.0.1:3000).
  * اجرا: node --test tests/rbac-endpoint-matrix.test.js
  *   یا: SMOKE_BASE_URL=... node --test tests/rbac-endpoint-matrix.test.js
  *
@@ -21,7 +21,7 @@
 const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
 
-const BASE = (process.env.SMOKE_BASE_URL || 'http://127.0.0.1:3311').replace(/\/+$/, '');
+const BASE = (process.env.SMOKE_BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
 const HOSPITAL_ID = 'dd43b5de-bd17-4245-8dbf-246de3db401d';
 
 // کاربر نمونه‌ی هر نقش (فعال) — از دیتابیس دمو
@@ -394,9 +394,17 @@ describe('🛡️ RBAC endpoint matrix (HTTP, no UI)', () => {
     const pres = sessions.hospital_president.cookie;
     const social = sessions.social_worker.cookie;
 
-    // measures.xlsx — پرستار (view_measure_status_readonly) مجاز، مددکار ممنوع
+    // measures.xlsx — پرستار مجاز. مددکار از فاز ۱۰.۱ مجوز وضعیت سنجه دارد (seed-phase10-role-perms.js)
+    // پس ۲۰۰ می‌گیرد، ولی خروجی‌اش باید فقط به محورهای خودش محدود باشد (نه هر ۳۹۵ سنجه).
     assert.equal(await getRaw(nurse, '/api/export/measures.xlsx'), 200);
-    assert.equal(await getRaw(social, '/api/export/measures.xlsx'), 403);
+    const sx = await fetch(`${BASE}/api/export/measures.xlsx`, { headers: { cookie: social } });
+    await sx.arrayBuffer().catch(() => {});
+    assert.equal(sx.status, 200);
+    const socialRows = Number(sx.headers.get('x-export-row-count'));
+    const px = await fetch(`${BASE}/api/export/measures.xlsx`, { headers: { cookie: pres } });
+    await px.arrayBuffer().catch(() => {});
+    const presRows = Number(px.headers.get('x-export-row-count'));
+    assert.ok(socialRows > 0 && socialRows < presRows, `social_worker export must be role-scoped (${socialRows} vs ${presRows})`);
 
     // bsc.xlsx — ریاست (view_bsc) مجاز، پرستار ممنوع
     assert.equal(await getRaw(pres, '/api/export/bsc.xlsx'), 200);
@@ -412,7 +420,7 @@ describe('🛡️ RBAC endpoint matrix (HTTP, no UI)', () => {
   });
 
   // ---------- ۲۰) خانواده‌ی درخت: status/dashboard/scoring/history/trend ----------
-  it('accreditation family: viewers allowed, social_worker denied', async () => {
+  it('accreditation family: viewers allowed, out-of-scope measures denied', async () => {
     const nurse = sessions.staff_nurse.cookie;
     const clinSup = sessions.clinical_supervisor.cookie;
     const social = sessions.social_worker.cookie;
@@ -422,26 +430,38 @@ describe('🛡️ RBAC endpoint matrix (HTTP, no UI)', () => {
     assert.equal((await req(nurse, '/api/accreditation/scoring')).status, 200);
     // سوپروایزر بالینی فقط edit_measure_status دارد — باید از اتحاد عبور کند
     assert.equal((await req(clinSup, '/api/accreditation/status')).status, 200);
-
-    assert.equal((await req(social, '/api/accreditation/status')).status, 403);
-    assert.equal((await req(social, '/api/accreditation/dashboard')).status, 403);
-    assert.equal((await req(social, '/api/accreditation/scoring')).status, 403);
+    // مددکار از فاز ۱۰.۱ عمداً مجوز وضعیت سنجه دارد
+    assert.equal((await req(social, '/api/accreditation/status')).status, 200);
 
     // history/trend روی یک سنجه‌ی واقعی از درخت پرستار
     const tree = await req(nurse, '/api/accreditation/tree');
     assert.equal(tree.status, 200);
+    const socialTree = await req(social, '/api/accreditation/tree');
+    assert.equal(socialTree.status, 200);
+    const socialIds = new Set();
+    (function walk(nodes) {
+      for (const n of nodes || []) {
+        if (n.level_type === 'measure') socialIds.add(n.id);
+        if (n.children) walk(n.children);
+      }
+    })(socialTree.data && socialTree.data.tree);
     let measureId = null;
+    let outOfScopeForSocial = null;
     (function find(nodes) {
       for (const n of nodes || []) {
-        if (n.level_type === 'measure') { measureId = n.id; return; }
-        if (n.children && !measureId) find(n.children);
+        if (n.level_type === 'measure') {
+          if (!measureId) measureId = n.id;
+          if (!outOfScopeForSocial && !socialIds.has(n.id)) outOfScopeForSocial = n.id;
+        }
+        if (n.children) find(n.children);
       }
     })(tree.data && tree.data.tree);
     assert.ok(measureId, 'a measure must be visible in staff_nurse tree');
+    assert.ok(outOfScopeForSocial, 'a nurse measure outside social_worker scope must exist');
     assert.equal((await req(nurse, `/api/measures/${measureId}/history`)).status, 200);
     assert.equal((await req(nurse, `/api/measures/${measureId}/trend`)).status, 200);
-    assert.equal((await req(social, `/api/measures/${measureId}/history`)).status, 403);
-    assert.equal((await req(social, `/api/measures/${measureId}/trend`)).status, 403);
+    assert.equal((await req(social, `/api/measures/${outOfScopeForSocial}/history`)).status, 403);
+    assert.equal((await req(social, `/api/measures/${outOfScopeForSocial}/trend`)).status, 403);
   });
 
   // ---------- ۲۱) خانواده‌ی KPI: unión شاخص/BSC/داشبورد ----------

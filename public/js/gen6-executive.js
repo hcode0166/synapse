@@ -65,9 +65,9 @@
 
       var rRes = await API.hospitalRoles(hid);
       var roles = (rRes && rRes.roles) || [];
-      var target = roles.find(function (r) { return r.role_code === roleCode && r.users && r.users.length; })
-                || roles.find(function (r) { return r.role_code === 'admin' && r.users && r.users.length; })
-                || roles.find(function (r) { return r.users && r.users.length; });
+      // بدون جایگزین خاموش: اگر سمت خواسته‌شده کاربر ندارد، ورود با سمت دیگر
+      // (مثلاً مدیر داخلی) هویت و دسترسی اشتباه می‌دهد؛ خطا نشان داده می‌شود.
+      var target = roles.find(function (r) { return r.role_code === roleCode && r.users && r.users.length; });
       if (!target) throw new Error('کاربر نمونه برای این سمت یافت نشد');
 
       var userId = target.users[0].id;
@@ -173,7 +173,7 @@
             '</div>' +
             '<button type="button" class="gen6-tool-btn" title="مقایسه نمره خودارزیابی بخش‌ها با ممیزی داخلی و ارزیابی بیرونی و کشف سنجه‌های بدون فایل شاهد" onclick="openGen6ThreeLayerModal()">📊 تطبیق ۳ لایه و شواهد</button>' +
             '<button type="button" class="gen6-tool-btn" title="پایش ۱۲۱ سنجه ایمنی بیمار (★) با داده‌های زنده بخش‌ها و کنترل تاریخ بازنگری خط‌مشی‌ها و SOPها" onclick="openGen6SafetySopModal(\'safety\')">🛡️ ایمنی بیمار و SOP</button>' +
-            '<button type="button" class="gen6-tool-btn" title="شاخص‌های عملکردی (KPI) خارج از حد هدف و وضعیت جلسات و مصوبات معوق ۲۴ کمیته بیمارستانی" onclick="openGen6KpiCommModal(\'kpi\')">📈 شاخص‌ها و کمیته‌ها</button>' +
+            '<button type="button" class="gen6-tool-btn" title="شاخص‌های عملکردی (KPI) خارج از حد هدف و وضعیت جلسات و مصوبات معوق کمیته‌های بیمارستانی" onclick="openGen6KpiCommModal(\'kpi\')">📈 شاخص‌ها و کمیته‌ها</button>' +
             '<button type="button" class="gen6-tool-btn" title="انتخاب خدماتی که در بیمارستان شما وجود ندارد (مثل روان‌پزشکی یا رادیوتراپی) تا به‌صورت خودکار غیرقابل ارزیابی (NA) شوند" onclick="openGen6ServiceProfileModal()">🏥 پروفایل خدمات (NA)</button>' +
             '<button type="button" class="gen6-tool-btn" title="فهرست سنجه‌های ناقص به ترتیب اثر روی امتیاز و ساخت خودکار اقدام اصلاحی (CAPA) با یک کلیک" onclick="openGen6GapCapaModal()">🎯 تحلیل شکاف و CAPA</button>' +
             '<button type="button" class="gen6-tool-btn" title="شبیه‌سازی اینکه با تکمیل کدام سنجه‌ها یا ۵ مزیت، درجه بیمارستان سریع‌تر ارتقا پیدا می‌کند" onclick="openGen6SimulatorModal()">🚀 شبیه‌ساز رتبه</button>' +
@@ -549,7 +549,7 @@
           'بدون جلسه ثبت‌شده: <b style="color:#dc2626">' + faNum(cs.never_held || 0) + '</b> · ' +
           'مصوبات معوق: <b style="color:#dc2626">' + faNum(cs.overdue_resolutions || 0) + '</b>' +
         '</div>' +
-        '<div class="gen6-sim-h">🏛️ پایش نظم برگزاری ۲۴ کمیته بیمارستانی و اتصال به محورهای نسل ششم:</div>' +
+        '<div class="gen6-sim-h">🏛️ پایش نظم برگزاری ' + faNum(cs.total || (d.committees || []).length) + ' کمیته بیمارستانی و اتصال به محورهای نسل ششم:</div>' +
         '<div class="gen6-items-list" style="max-height:360px;overflow-y:auto">' + cRows + '</div>';
     }
 
@@ -561,7 +561,7 @@
         '</div>' +
         '<div class="gen6-tabs">' +
           '<button type="button" class="' + (tab === 'kpi' ? 'active' : '') + '" onclick="switchKpiCommTab(\'kpi\')">📈 شاخص‌های خارج از هدف (' + faNum(ks.off_target_total || 0) + ')</button>' +
-          '<button type="button" class="' + (tab === 'committees' ? 'active' : '') + '" onclick="switchKpiCommTab(\'committees\')">🏛️ وضعیت ۲۴ کمیته و مصوبات (' + faNum((cs.overdue || 0) + (cs.never_held || 0)) + ' هشدار)</button>' +
+          '<button type="button" class="' + (tab === 'committees' ? 'active' : '') + '" onclick="switchKpiCommTab(\'committees\')">🏛️ وضعیت ' + faNum(cs.total || (d.committees || []).length) + ' کمیته و مصوبات (' + faNum((cs.overdue || 0) + (cs.never_held || 0)) + ' هشدار)</button>' +
         '</div>' +
         '<div class="gen6-modal-b">' + bodyHtml + '</div>' +
       '</div>';

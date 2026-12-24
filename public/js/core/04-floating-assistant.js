@@ -291,7 +291,7 @@ function renderGlobalHeader(){
   // نمی‌رود. ارتفاع هدر صفر می‌شود تا محاسبه‌ی 100dvh − ghdrh در #app/.main درست بماند.
   if(S.user){
     el.innerHTML='';
-    syncHeaderHeight(); applyTheme(document.documentElement.getAttribute('data-theme')||'dark',false);
+    syncHeaderHeight(); applyTheme(document.documentElement.getAttribute('data-theme')||'light',false);
     return;
   }
   el.innerHTML=`
@@ -311,12 +311,13 @@ function renderGlobalHeader(){
       <button class="btn btn-g btn-sm" onclick="headerEnterApp()">ورود به سامانه ›</button>
     </div>
   </div>`;
-  syncHeaderHeight(); applyTheme(document.documentElement.getAttribute('data-theme')||'dark',false);
+  syncHeaderHeight(); applyTheme(document.documentElement.getAttribute('data-theme')||'light',false);
 }
 function toggleTheme(){
-  // دکمهٔ تم مخفی شده و تمِ روشن حذف شده است؛ این تابع در هر حال فقط تیرهٔ
-  // کلاسیک را تثبیت می‌کند (اگر به هر دلیلی فراخوانی شود).
-  applyTheme('dark',false);
+  // دکمهٔ هدر دوطرفه است: از تم فعلی به تم دیگر می‌رود و انتخاب کاربر ذخیره
+  // می‌شود. پیش‌تر همیشه تیره می‌کرد، پس برگشت به تم روشن آرام ممکن نبود.
+  const cur=document.documentElement.getAttribute('data-theme')==='dark' ? 'dark' : 'light';
+  applyTheme(cur==='light' ? 'dark' : 'light', true);
 }
 // خواسته‌ی صریح کارفرما: تمِ روشن سراسری و پیش‌فرض خاموش است (همیشه تمِ تیره)،
 // مگر سوپرادمین از پنل خودش روشنش کند. مقدار واقعی را از سرور می‌خواند و کش

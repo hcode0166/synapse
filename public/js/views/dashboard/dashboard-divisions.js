@@ -351,7 +351,7 @@ async function mgtAssign(id,userId){
 
 async function loadRoleSectionPanel(){
   const box=$('roleSectionPanel'); if(!box) return;
-  const role=S.user?.role_code;
+  const role=canonicalRoleCode(S.user?.role_code);
   if(role==='infection_control_supervisor'){ box.innerHTML=drawIcsSection('در حال بارگذاری چک‌لیست‌ها…'); await drawIcsSection_load(); }
   else if(role==='education_supervisor'){ box.innerHTML=drawEduSection(); }
   else box.innerHTML='';

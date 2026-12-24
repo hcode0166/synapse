@@ -202,10 +202,14 @@
       }
     });
 
+    function escHtml(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
     function setWelcomeMessage(p) {
       messagesBox.innerHTML = `
         <div class="msg-bot">
-          سلام! به عنوان <b>${p.title || 'کاربر سامانه'}</b> در خدمت شما هستم. کلیه راهنمایی‌ها و ابزارهای من بر اساس حدود اختیارات و وظایف این نقش تنظیم شده‌اند. می‌توانید از پرسش‌های آمادهٔ بالا استفاده کنید یا سوال خود را بنویسید.
+          سلام! به عنوان <b>${escHtml(p.title || 'کاربر سامانه')}</b> در خدمت شما هستم. کلیه راهنمایی‌ها و ابزارهای من بر اساس حدود اختیارات و وظایف این نقش تنظیم شده‌اند. می‌توانید از پرسش‌های آمادهٔ بالا استفاده کنید یا سوال خود را بنویسید.
         </div>
       `;
     }
@@ -271,7 +275,7 @@
             context: {
               route: window.location.hash,
               headers: Array.from(document.querySelectorAll("h1, h2, h3, .sec-h")).map(h => h.innerText).join(" | "),
-              fields: Array.from(document.querySelectorAll("input, select, textarea")).map(e => (e.placeholder || e.name || e.id) + ":" + e.value)
+              fields: Array.from(document.querySelectorAll('input:not([type="password"]):not([type="hidden"]), select, textarea')).map(e => (e.placeholder || e.name || e.id) + ":" + e.value)
             }
           })
         });
@@ -281,7 +285,7 @@
 
         let citationsHtml = '';
         if (data.citations && data.citations.length > 0) {
-          citationsHtml = `<div class="msg-citations">${data.citations.map(c => `<span class="cite-pill">🏷️ ${c}</span>`).join('')}</div>`;
+          citationsHtml = `<div class="msg-citations">${data.citations.map(c => `<span class="cite-pill">🏷️ ${escHtml(c)}</span>`).join('')}</div>`;
         }
 
         let guardrailBadge = '';

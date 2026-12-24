@@ -52,7 +52,9 @@ async function runMigration() {
     // 3. Create super admin user
     const existing = db.prepare('SELECT id FROM super_admins WHERE username = ?').get('superadmin');
     if (!existing) {
-      const passwordHash = bcrypt.hashSync('SuperAdmin@2026', 12);
+      // رمز اولیه دیگر در کد ثابت نیست: از SUPER_ADMIN_INITIAL_PASSWORD یا یک رمز تصادفی یک‌بارمصرف
+      const initialPassword = process.env.SUPER_ADMIN_INITIAL_PASSWORD || require('crypto').randomBytes(12).toString('base64url');
+      const passwordHash = bcrypt.hashSync(initialPassword, 12);
       const superAdminId = uuid();
       db.prepare(`
         INSERT INTO super_admins (id, full_name, username, password_hash, email)
@@ -66,7 +68,9 @@ async function runMigration() {
       );
       console.log('[Migration] Super admin created:');
       console.log('   Username: superadmin');
-      console.log('   Password: SuperAdmin@2026');
+      console.log(process.env.SUPER_ADMIN_INITIAL_PASSWORD
+        ? '   Password: (از SUPER_ADMIN_INITIAL_PASSWORD)'
+        : '   Password (فقط همین یک بار نمایش داده می‌شود): ' + initialPassword);
       console.log('   ⚠️  Change this password immediately!');
     } else {
       console.log('[Migration] Super admin already exists');

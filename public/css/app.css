@@ -182,7 +182,7 @@ html[data-anim="off"] *{animation-duration:.001ms!important}
    طبق درخواست کاربر، همه‌ی دکمه‌های شناور (راهنما، تنظیمات نمایش، خانه) در یک ستون
    واحد پایین-چپ جمع شده‌اند تا نه با هم و نه با محتوای صفحه تداخل نداشته باشند —
    از بالا به پایین: راهنما (طلایی) → تنظیمات نمایش (پالت) → خانه. */
-.floatdock{position:fixed;left:18px;bottom:18px;z-index:9990;display:flex !important;flex-direction:column;gap:10px;align-items:flex-start}
+.floatdock{position:fixed;left:calc(18px + env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:9990;display:flex !important;flex-direction:column;gap:10px;align-items:flex-start}
 #guideDockBtn, #guidePanel {display:none !important}
 .dock-btn{width:46px;height:46px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;position:relative;
   cursor:pointer;font-family:inherit;font-size:18px;background:rgba(6,13,24,.9);border:1px solid var(--bd);
@@ -251,7 +251,7 @@ html[data-theme="light"] .settdrawer{background:rgba(255,255,255,.96)}
   background:rgba(245,240,224,.06);border:1px solid var(--bd);color:var(--th);font-size:16px}
 html[data-theme="light"] .themebtn{background:rgba(9,19,36,.06)}
 @media(max-width:700px){
-  .floatdock{left:10px;bottom:10px;gap:8px}
+  .floatdock{left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));gap:8px}
   .dock-btn{width:40px;height:40px;font-size:16px}
   .settdrawer{left:10px;bottom:calc(10px + 2*40px + 1*8px + 12px);width:calc(100vw - 20px)}
   .dockmenu{width:min(200px,calc(100vw - 20px))}
@@ -695,7 +695,12 @@ cursor:pointer;color:var(--tm);margin-bottom:2px;transition:.15s}
 .nitem:hover{background:rgba(255,255,255,.05);color:var(--th)}
 .nitem.on{background:linear-gradient(90deg,rgba(212,175,90,.2),rgba(212,175,90,.04));color:var(--gdl);font-weight:700;
 box-shadow:inset 0 0 0 1px rgba(212,175,90,.22),0 2px 14px rgba(212,175,90,.14)}
-.nitem .ic{width:18px;text-align:center}
+/* منوی کناری بریده: متن بلند سمت/بخش در فلکس min-width:auto دارد و زیر
+   overflow:hidden سایدبار بریده می‌شد و شمارنده روی عنوان می‌نشست؛ متن
+   حالا جمع/شکسته می‌شود و آیکون و شمارنده ثابت می‌مانند. */
+.nitem .ic{width:18px;text-align:center;flex:none}
+.nitem .ntxt,.navgroup-hd .ngt,.sect,.axi .anm{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.6}
+.nitem .nbadge,.cnt,.chev,.nlock{flex:none}
 /* آیتم منوی «بخش خریداری‌نشده» — همچنان دیده و کلیک‌پذیر است (تجربه‌ی upsell)، فقط کم‌رنگ‌تر با قفل */
 .nitem-locked{opacity:.55}
 .nitem-locked:hover{opacity:.85}
@@ -1417,11 +1422,11 @@ html[data-theme="light"] .duty-cad{background:rgba(212,175,90,.2)}
 }
 
 /* ---- گوشه‌ی چرخ‌دنده‌ی «مدیر داخلی» (نقش admin) ---- */
-.admin-gear{position:fixed;left:18px;bottom:18px;z-index:60;width:44px;height:44px;border-radius:50%;
+.admin-gear{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:60;width:44px;height:44px;border-radius:50%;
   border:1px solid var(--bds);background:linear-gradient(160deg,rgba(10,26,61,.94),rgba(8,17,31,.94));
   color:var(--gdl);font-size:19px;cursor:pointer;box-shadow:var(--glow-gd);transition:transform .2s}
 .admin-gear:hover{transform:rotate(35deg) scale(1.05)}
-.admin-gear-panel{position:fixed;left:18px;bottom:70px;z-index:60;width:270px;padding:12px;
+.admin-gear-panel{position:fixed;right:18px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:60;width:270px;padding:12px;
   display:flex;flex-direction:column;gap:6px}
 .agp-t{font-size:12px;color:var(--gdl);font-weight:700;margin-bottom:2px}
 .agp-sub{font-size:10.5px;color:var(--td);margin:2px 0 -2px}
@@ -1432,7 +1437,7 @@ html[data-theme="light"] .duty-cad{background:rgba(212,175,90,.2)}
 .agp-i .ic{font-size:16px;color:var(--gdl);width:20px;text-align:center;flex-shrink:0}
 .agp-i b{display:block;font-size:12.5px;color:var(--th)}
 .agp-i span{display:block;font-size:10.5px;color:var(--td);margin-top:2px;line-height:1.5}
-@media(max-width:700px){ .admin-gear{left:12px;bottom:12px} .admin-gear-panel{left:12px;bottom:62px;width:calc(100vw - 24px);max-width:300px} }
+@media(max-width:700px){ .admin-gear{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px))} .admin-gear-panel{right:12px;bottom:calc(62px + env(safe-area-inset-bottom,0px));width:calc(100vw - 24px);max-width:300px} }
 
 /* ---- پرسنل و برنامه‌ی شیفت (public/js/shift-schedule.js) ---- */
 .ss-grid-wrap{overflow-x:auto;max-width:100%}

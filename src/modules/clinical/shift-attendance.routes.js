@@ -5,6 +5,7 @@
 const express = require('express');
 const router = express.Router();
 const common = require('../common');
+const { canonicalRole } = require('../../config/role-registry');
 const {
   query, db, authRequired, requirePermission, requireAnyPermission,
   hospitalScope, requireFeature, scopeFor, axisCodeOf, measureAllowed,
@@ -135,7 +136,7 @@ function nsaCurrentShift() {
 function nsaIsSupervisor(req) {
   if (query('SELECT 1 FROM nursing_supervisor_slots WHERE hospital_id = ? AND user_id = ?',
     [req.hospitalId, req.user.id]).rows[0]) return true;
-  return req.user.role_code === 'clinical_supervisor';
+  return canonicalRole(req.user.role_code) === 'clinical_supervisor';
 }
 
 /**

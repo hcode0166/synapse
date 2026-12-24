@@ -55,7 +55,7 @@
   function showHtml(cls, html){ msg.className = 'msg ' + cls; msg.innerHTML = html; }
   if (!hospital) show('err', 'شناسه بیمارستان در نشانی صفحه وجود ندارد. لطفاً از لینک/کد QR رسمی بیمارستان استفاده کنید.');
   else {
-    var backHref = '/?hospital=' + encodeURIComponent(hospital);
+    var backHref = '/public/services/' + encodeURIComponent(hospital);
     document.getElementById('back').href = backHref;
     document.getElementById('closeTop').href = backHref;
   }
@@ -73,7 +73,7 @@
         if (!res.ok) { show('err', res.d.error || 'خطا در ثبت فرم'); btn.disabled = false; return; }
         e.target.style.display = 'none';
         showHtml('ok', 'فرم شما ثبت شد. سپاسگزاریم.' +
-          '<br><a class="backbtn" href="' + (hospital ? '/?hospital=' + encodeURIComponent(hospital) : '/') + '">بازگشت به خدمات ›</a>');
+          '<br><a class="backbtn" href="' + (hospital ? '/public/services/' + encodeURIComponent(hospital) : '/') + '">بازگشت به خدمات ›</a>');
       })
       .catch(function(){ show('err', 'ارتباط با سرور برقرار نشد'); btn.disabled = false; });
   });

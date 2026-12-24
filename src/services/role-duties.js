@@ -26,6 +26,7 @@
  * کارِ نکرده، که دقیقاً همان چیزی است که این محصول باید جلویش را بگیرد.
  */
 const { query } = require('../config/database-sqlite');
+const { canonicalRole } = require('../config/role-registry');
 const { todayJalali, jalaliYearRange, jalaliMonthRange, tehranNow, tehranTodayStr } = require('./../config/jalali');
 
 // ---------- کمک‌تابع‌های شمارش (همه با hospital_id محدود می‌شوند) ----------
@@ -425,6 +426,112 @@ const DUTIES = {
       desc: 'جلسات آموزشی مادران را در «ثبت فعالیت‌ها» با شاهد (لیست حاضران) ثبت کنید.',
       page: 'activities', done: (ctx) => count('SELECT COUNT(*) c FROM activity_records WHERE hospital_id = ? AND recorded_by = ?', [ctx.hospitalId, ctx.userId]) > 0 },
   ],
+
+  // ============ سمت‌های بدون وظیفه اختصاصی (تکمیل پوشش هر ۳۱ سمت اصلی) ============
+  // پیش از این، این ۱۳ سمت فقط وظیفه مشترک پروفایل را می‌دیدند و «وظایف سمت من»
+  // برایشان عملاً خالی بود. done جایی که جدول قابل‌اثبات نیست false می‌ماند تا
+  // کاربر خودش «انجام دادم» بزند؛ وضعیت جعل نمی‌شود.
+  patient_safety_officer: [
+    { key: 'pso_errors_review', cadence: 'monthly', title: 'بررسی گزارش‌های خطا و وقایع ناخواسته',
+      desc: 'در «گزارش خطا» موارد این ماه را مرور کنید؛ هر واقعه‌ی بدون تحلیل ریشه‌ای و اقدام اصلاحی، در ارزیابی نقص ایمنی بیمار است.',
+      page: 'errors', done: (ctx) => errorsSince(ctx) > 0 },
+    { key: 'pso_measures', cadence: 'quarterly', title: 'به‌روزرسانی سنجه‌های ایمنی بیمار',
+      desc: 'وضعیت سنجه‌های ایمنی بیمار (ضریب ۲) را در «سنجه‌ها» به‌روز و برای هر عدم انطباق مسئول و مهلت تعیین کنید.',
+      page: 'measures', done: () => false },
+  ],
+  medical_equipment_engineer: [
+    { key: 'mee_assets', cadence: 'quarterly', title: 'بازبینی شناسنامه و کالیبراسیون تجهیزات پزشکی',
+      desc: 'در «دارایی‌ها و تجهیزات» تجهیزات سررسیدشده‌ی کالیبراسیون و نگهداشت پیشگیرانه را بررسی و نتیجه را ثبت کنید.',
+      page: 'assets', done: () => false },
+    { key: 'mee_measures', cadence: 'quarterly', title: 'به‌روزرسانی سنجه‌های مدیریت تجهیزات',
+      desc: 'وضعیت سنجه‌های محور تجهیزات پزشکی را در «سنجه‌ها» ثبت و شواهد نگهداشت را بارگذاری کنید.',
+      page: 'measures', done: () => false },
+  ],
+  it_manager: [
+    { key: 'itm_users', cadence: 'monthly', title: 'بازبینی حساب‌های کاربری و دسترسی‌ها',
+      desc: 'در «کاربران» حساب‌های بلااستفاده و دسترسی‌های ناهمخوان با سمت را بررسی و اصلاح کنید؛ دسترسی اضافی نقص محرمانگی است.',
+      page: 'users', done: () => false },
+    { key: 'itm_measures', cadence: 'quarterly', title: 'به‌روزرسانی سنجه‌های فناوری اطلاعات و امنیت اطلاعات',
+      desc: 'وضعیت سنجه‌های محور فناوری اطلاعات را در «سنجه‌ها» به‌روز کنید و پشتیبان‌گیری دوره‌ای را مستند کنید.',
+      page: 'measures', done: () => false },
+  ],
+  medical_records_manager: [
+    { key: 'mrm_docs', cadence: 'monthly', title: 'کنترل کامل‌بودن پرونده‌های پزشکی',
+      desc: 'پرونده‌های ناقص (بدون خلاصه ترخیص، رضایت‌نامه یا امضا) را پیگیری و نتیجه‌ی کنترل کمی و کیفی را ثبت کنید.',
+      page: 'documents', done: () => false },
+    { key: 'mrm_measures', cadence: 'quarterly', title: 'به‌روزرسانی سنجه‌های مدارک پزشکی',
+      desc: 'وضعیت سنجه‌های محور مدارک پزشکی را در «سنجه‌ها» ثبت و شواهد بایگانی و بازیابی را بارگذاری کنید.',
+      page: 'measures', done: () => false },
+  ],
+  social_worker: [
+    { key: 'sw_referrals', cadence: 'monthly', title: 'پیگیری ارجاع‌های مددکاری اجتماعی',
+      desc: 'بیماران ارجاع‌شده به مددکاری (مشکلات اجتماعی، ترخیص دشوار، حمایت مالی) را پیگیری و نتیجه را ثبت کنید.',
+      page: 'patientfocus', done: () => false },
+    { key: 'sw_measures', cadence: 'quarterly', title: 'به‌روزرسانی سنجه‌های مددکاری و حقوق بیمار',
+      desc: 'وضعیت سنجه‌های مربوط به مددکاری اجتماعی و حقوق بیمار را در «سنجه‌ها» به‌روز کنید.',
+      page: 'measures', done: () => false },
+  ],
+  logistics_manager: [
+    { key: 'log_vendors', cadence: 'quarterly', title: 'ارزیابی تأمین‌کنندگان و قراردادهای پشتیبانی',
+      desc: 'در «تأمین‌کنندگان» ارزیابی دوره‌ای پیمانکاران و تأمین‌کنندگان را ثبت کنید؛ قرارداد بدون ارزیابی در اعتباربخشی پذیرفته نیست.',
+      page: 'vendors', done: () => false },
+    { key: 'log_measures', cadence: 'quarterly', title: 'به‌روزرسانی سنجه‌های پشتیبانی و تدارکات',
+      desc: 'وضعیت سنجه‌های محور پشتیبانی را در «سنجه‌ها» ثبت و شواهد انبار و توزیع را بارگذاری کنید.',
+      page: 'measures', done: () => false },
+  ],
+  head_nurse: [
+    { key: 'hn_shift', cadence: 'monthly', title: 'کنترل گزارش‌های شیفت و تحویل بخش',
+      desc: 'در «پرستاری» گزارش‌های شیفت بخش را مرور کنید؛ تحویل ناقص بیمار بحرانی، منشأ خطای قابل پیشگیری است.',
+      page: 'nursing', done: () => false },
+    { key: 'hn_error', cadence: 'monthly', title: 'گزارش و پیگیری خطاهای بخش',
+      desc: 'خطاها و وقایع ناخواسته‌ی بخش را در «گزارش خطا» ثبت و تا بسته‌شدن اقدام اصلاحی پیگیری کنید.',
+      page: 'errors', done: (ctx) => errorsSince(ctx) > 0 },
+  ],
+  pharmacist: [
+    { key: 'pha_formulary', cadence: 'quarterly', title: 'بازبینی فرمولاری و داروهای پرخطر',
+      desc: 'در «داروخانه» فهرست داروهای پرخطر و مشابه‌نام/مشابه‌شکل را بازبینی و تغییرات فرمولاری را مستند کنید.',
+      page: 'pharmacy', done: () => false },
+    { key: 'pha_measures', cadence: 'quarterly', title: 'به‌روزرسانی سنجه‌های مدیریت دارو (ب-۶)',
+      desc: 'وضعیت سنجه‌های محور دارو را در «سنجه‌ها» ثبت و شواهد انبارش و توزیع ایمن را بارگذاری کنید.',
+      page: 'measures', done: (ctx) => measuresTouchedInAxis(ctx, 'ب-6') > 0 },
+  ],
+  lab_manager: [
+    { key: 'lab_qc', cadence: 'monthly', title: 'ثبت کنترل کیفی داخلی و خارجی آزمایشگاه',
+      desc: 'در «آزمایشگاه» نتایج کنترل کیفی این ماه و اقدام اصلاحی موارد خارج از محدوده را ثبت کنید.',
+      page: 'lab', done: () => false },
+    { key: 'lab_measures', cadence: 'quarterly', title: 'به‌روزرسانی سنجه‌های آزمایشگاه (ب-۸)',
+      desc: 'وضعیت سنجه‌های محور آزمایشگاه را در «سنجه‌ها» به‌روز و شواهد کالیبراسیون را بارگذاری کنید.',
+      page: 'measures', done: (ctx) => measuresTouchedInAxis(ctx, 'ب-8') > 0 },
+  ],
+  imaging_manager: [
+    { key: 'img_qc', cadence: 'monthly', title: 'ثبت کنترل کیفی دستگاه‌ها و دزیمتری پرسنل',
+      desc: 'در «تصویربرداری» کنترل کیفی دستگاه‌ها و خوانش دزیمتری پرسنل این ماه را ثبت و موارد غیرمجاز را پیگیری کنید.',
+      page: 'imaging', done: () => false },
+    { key: 'img_measures', cadence: 'quarterly', title: 'به‌روزرسانی سنجه‌های تصویربرداری و ایمنی پرتو (ب-۷)',
+      desc: 'وضعیت سنجه‌های محور تصویربرداری را در «سنجه‌ها» ثبت و شواهد ایمنی پرتو را بارگذاری کنید.',
+      page: 'measures', done: (ctx) => measuresTouchedInAxis(ctx, 'ب-7') > 0 },
+  ],
+  blood_bank: [
+    { key: 'bb_stock', cadence: 'monthly', title: 'کنترل موجودی و زنجیره‌ی سرما کیسه‌های خون',
+      desc: 'در «طب انتقال خون» موجودی، تاریخ انقضا و دمای نگهداری فرآورده‌ها را کنترل و ثبت کنید.',
+      page: 'blood', done: () => false },
+    { key: 'bb_measures', cadence: 'quarterly', title: 'به‌روزرسانی سنجه‌های طب انتقال خون (ب-۸)',
+      desc: 'وضعیت سنجه‌های محور انتقال خون را در «سنجه‌ها» به‌روز و عوارض تزریق را مستند کنید.',
+      page: 'measures', done: (ctx) => measuresTouchedInAxis(ctx, 'ب-8') > 0 },
+  ],
+  disaster_officer: [
+    { key: 'dis_drill', cadence: 'yearly', title: 'برگزاری و ثبت مانور آمادگی در بلایا',
+      desc: 'در «حوادث و بلایا» مانور سالانه را ثبت کنید؛ برنامه‌ی واکنش بدون مانور مستند در ارزیابی پذیرفته نیست.',
+      page: 'disaster', done: () => false },
+    { key: 'dis_measures', cadence: 'quarterly', title: 'به‌روزرسانی سنجه‌های مدیریت بحران (الف-۲)',
+      desc: 'وضعیت سنجه‌های محور بحران و بلایا را در «سنجه‌ها» ثبت و تحلیل مخاطرات را به‌روز نگه دارید.',
+      page: 'measures', done: (ctx) => measuresTouchedInAxis(ctx, 'الف-2') > 0 },
+  ],
+  anonymous_reporter: [
+    { key: 'anon_error', cadence: 'monthly', title: 'گزارش ناشناس خطا و وقایع ناخواسته',
+      desc: 'هر خطا یا واقعه‌ی ناخواسته را در «گزارش خطا» ثبت کنید؛ گزارش‌دهی ناشناس است و هدفش یافتن علت است، نه مقصر.',
+      page: 'errors', done: (ctx) => errorsSince(ctx) > 0 },
+  ],
 };
 
 /**
@@ -432,7 +539,7 @@ const DUTIES = {
  * بتواند بدون تبدیل اضافه، هر دو منبع را کنار هم نشان دهد.
  */
 function dutiesFor(roleCode, hospitalId, userId) {
-  const list = [...(DUTIES[roleCode] || []), ...COMMON];
+  const list = [...(DUTIES[canonicalRole(roleCode) || roleCode] || []), ...COMMON];
   return list.map((d) => {
     const since = periodStart(d.cadence);
     const ctx = { hospitalId, userId, since };

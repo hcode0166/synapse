@@ -351,7 +351,7 @@ function drawDocDetail(){
       ${sec('شیوه انجام کار', d.work_method)}
       ${sec('مدارک مرتبط', d.related_documents)}
       ${d.attachment_name?`<div class="docsec"><div class="docsl">فایل پیوست</div>
-        <div class="docsv"><a href="/synapse/api/documents/${esc(d.id)}/attachment" target="_blank" style="color:var(--gdl)">${esc(d.attachment_name)}</a></div></div>`:''}
+        <div class="docsv"><a href="/synapse/api/documents/${esc(d.id)}/attachment" target="_blank" rel="noopener noreferrer" style="color:var(--gdl)">${esc(d.attachment_name)}</a></div></div>`:''}
       </td></tr></tbody></table>
 
       <!-- نوار دکمه‌های عملیاتی پایین سند (مطابق تصاویر ۳۴ تا ۴۴) -->

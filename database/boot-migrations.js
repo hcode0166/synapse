@@ -166,6 +166,7 @@ const BOOT_STEPS = [
   { name: '140_seed_phase10_role_perms', load: () => require('./seed-phase10-role-perms').runMigration },
   { name: '141_seed_qa_fixes_phase11', load: () => require('./seed-qa-fixes-phase11').runMigration },
   { name: '142_migrate_quality_role_title', load: () => require('./migrate-quality-role-title').runMigration },
+  { name: '143_seed_qa_deep_audit_fixes', load: () => require('./seed-qa-deep-audit-fixes').runMigration },
 ];
 
 function ensureMigrationsTable() {

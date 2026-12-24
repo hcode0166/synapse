@@ -254,7 +254,7 @@ function drawProcList(){
           <td style="white-space:nowrap">${p.step_count
             ?`<span class="bdg b1">${fa(p.step_count)} گام</span>`
             :`<span class="bdg b3">بدون فلوچارت</span>`}
-            ${p.file_path?`<a href="/synapse/api/processes/${p.id}/file" target="_blank" style="color:var(--gdl);margin-right:6px">⤓ ضمیمه</a>`:''}</td>
+            ${p.file_path?`<a href="/synapse/api/processes/${p.id}/file" target="_blank" rel="noopener noreferrer" style="color:var(--gdl);margin-right:6px">⤓ ضمیمه</a>`:''}</td>
           <td style="white-space:nowrap">${p.kpi_count
             ?`<span class="bdg b1">${fa(p.kpi_count)} شاخص</span>`
             :`<span class="tsub">بدون شاخص</span>`}</td>
@@ -379,7 +379,7 @@ function drawProcForm(){
             <div class="pfup-t">۲ — آپلود ضمیمه آماده</div>
             <div class="sub">فایل فقط به‌عنوان پیوستِ این فرآیند ذخیره می‌شود و چیزی در فرم تغییر نمی‌کند
               (JPG/PNG/WEBP/PDF، حداکثر ۵ مگابایت). برای چاپ و ابلاغ، گام‌های بالا ملاک‌اند.</div>
-            ${p&&p.file_path?`<div style="margin:6px 0"><a href="/synapse/api/processes/${p.id}/file" target="_blank" style="color:var(--gdl)">⤓ ${esc(p.file_name||'فایل فعلی')}</a></div>`:''}
+            ${p&&p.file_path?`<div style="margin:6px 0"><a href="/synapse/api/processes/${p.id}/file" target="_blank" rel="noopener noreferrer" style="color:var(--gdl)">⤓ ${esc(p.file_name||'فایل فعلی')}</a></div>`:''}
             <input type="file" id="pf_file" accept=".jpg,.jpeg,.png,.webp,.pdf" style="margin-top:8px">
           </div>
         </div></div>

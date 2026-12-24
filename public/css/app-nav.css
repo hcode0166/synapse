@@ -316,8 +316,8 @@ body.app-shell .side .floatdock.in-side { flex: 0 0 auto; z-index: 6; }
 }
 
 .app-sheet .app-sheet-x {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -422,7 +422,8 @@ body.app-shell .side .floatdock.in-side { flex: 0 0 auto; z-index: 6; }
 
 .app-sheet .app-sheet-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0,…) تا برچسب‌های بلند فارسی ستون را از عرض ۳۶۰px بیرون نزنند (بریده‌شدن برگه «بیشتر») */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -431,6 +432,9 @@ body.app-shell .side .floatdock.in-side { flex: 0 0 auto; z-index: 6; }
   align-items: center;
   gap: 9px;
   width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  overflow-wrap: anywhere;
   text-align: start;
   padding: 12px 12px;
   border-radius: 13px;

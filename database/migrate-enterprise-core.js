@@ -95,7 +95,7 @@ function runMigration() {
       id TEXT PRIMARY KEY,
       form_id TEXT NOT NULL,
       role_code TEXT NOT NULL,
-      can_view INTEGER DEFAULT 1,
+      can_view INTEGER DEFAULT 0,
       can_fill INTEGER DEFAULT 0,
       can_edit INTEGER DEFAULT 0,
       can_approve INTEGER DEFAULT 0,

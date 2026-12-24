@@ -2,7 +2,11 @@
  * Form Engine Service — Business Logic & Schema Validation (Ajv)
  */
 const formRepo = require('./form.repository');
+const { evaluatePolicy } = require('../rbac/policy-engine');
 const Ajv = require('ajv');
+const { parseJalaliDateStr } = require('../../config/jalali');
+const { canonicalRole } = require('../../config/role-registry');
+const { isValidFormat, FORMAT_LABELS } = require('./format-check');
 // strict: false — چرا (۱۴۰۵/۰۸/۱۶): اسکیماهای فرم از کلیدهای مخصوصِ رابط کاربری
 // مثل «show_if» استفاده می‌کنند که کلیدویژه‌ی استاندارد JSON Schema نیستند. در ajv 6
 // این‌ها بی‌صدا نادیده گرفته می‌شدند؛ از ajv 8 حالت strict پیش‌فرض است و کامپایل
@@ -60,8 +64,20 @@ function duplicateResult(row, formId) {
 }
 
 class FormService {
-  async listForms(hospitalId) {
-    return formRepo.findFormsByHospital(hospitalId);
+  // کاتالوگ فرم‌ها: فقط فرم‌هایی که همین کاربر اجازه دیدن یا پرکردنشان را دارد.
+  // قبلاً همه فرم‌های بیمارستان بدون فیلتر برمی‌گشت و عنوان/توضیح فرم‌های
+  // بدون دسترسی هم به هر کاربر واردشده نشت می‌کرد. همان evaluatePolicy
+  // مسیرهای تکی فرم ملاک است تا کاتالوگ و API تکی از هم جدا نیفتند.
+  async listForms(hospitalId, user) {
+    if (!user || !user.id) return [];
+    return formRepo.findFormsByHospital(hospitalId)
+      .map((form) => ({
+        ...form,
+        can_view: evaluatePolicy(user, form.slug, 'view').allowed,
+        can_fill: evaluatePolicy(user, form.slug, 'fill').allowed,
+        can_approve: evaluatePolicy(user, form.slug, 'approve').allowed,
+      }))
+      .filter((form) => form.can_view || form.can_fill);
   }
 
   async getFormDetails(hospitalId, idOrSlug) {
@@ -189,27 +205,86 @@ class FormService {
 
     const schema = JSON.parse(activeVersion.schema_json);
 
-    // ۲. اعتبارسنجی داده ورودی در برابر اسکیمای نسخه فعال
-    const validate = ajv.compile(schema);
+    // ۲. دسترسی سطح فیلد پیش از اعتبارسنجی: فیلدی که برای این نقش read_only/hidden
+    // است، نقش پرکننده اصلاً نمی‌تواند بنویسد؛ پس نه از او الزام می‌شود (تناقض
+    // required+read_only که ثبت فرم ماهانه را برای پرستار ناممکن می‌کرد) و نه
+    // مقداری که با دست‌کاری درخواست بفرستد ذخیره می‌شود.
+    const roleCode = user.role_code || user.role;
+    const permissions = formRepo.getFormPermissions(form.id);
+    // ACL ممکن است با کد اصلی ذخیره شده باشد ولی کاربر کد مستعار داشته باشد
+    // (یا برعکس)؛ تطابق دقیق به‌تنهایی قفل read_only/hidden را دور می‌زد.
+    const canonRole = canonicalRole(roleCode);
+    const userFormAcl = permissions.find(p => p.role_code === roleCode)
+      || (canonRole ? permissions.find(p => canonicalRole(p.role_code) === canonRole) : undefined);
+    let effectiveSchema = schema;
+    if (userFormAcl && userFormAcl.field_rules_json) {
+      const fieldRules = JSON.parse(userFormAcl.field_rules_json || '{}');
+      const locked = Object.entries(fieldRules)
+        .filter(([, rule]) => rule === 'read_only' || rule === 'hidden')
+        .map(([fieldName]) => fieldName);
+      if (locked.length) {
+        for (const fieldName of locked) delete data[fieldName];
+        if (Array.isArray(schema.required)) {
+          effectiveSchema = {
+            ...schema,
+            required: schema.required.filter(f => !locked.includes(f))
+          };
+        }
+      }
+    }
+
+    // ۲٫۵. بستن داده به اسکیما: فیلد شرطیِ پنهان (show_if برقرار نیست) مقدار
+    // کهنه‌اش ذخیره نمی‌شود و از الزام هم خارج است؛ کلید خارج از properties
+    // (additionalProperties باز در اسکیماهای قدیمی/فرم‌ساز) حذف می‌شود تا
+    // data_json آلوده نشود، مگر اسکیما صریحاً additionalProperties:true گفته باشد.
+    const props = (schema && schema.properties) || {};
+    if (Object.keys(props).length) {
+      const hiddenByCondition = [];
+      for (const [fieldName, def] of Object.entries(props)) {
+        if (def && def.show_if && data[def.show_if.field] !== def.show_if.equals) {
+          hiddenByCondition.push(fieldName);
+          delete data[fieldName];
+        }
+      }
+      if (schema.additionalProperties !== true) {
+        for (const key of Object.keys(data)) {
+          if (!Object.prototype.hasOwnProperty.call(props, key)) delete data[key];
+        }
+      }
+      if (hiddenByCondition.length && Array.isArray(effectiveSchema.required)) {
+        effectiveSchema = {
+          ...effectiveSchema,
+          required: effectiveSchema.required.filter(f => !hiddenByCondition.includes(f))
+        };
+      }
+    }
+
+    // ۲٫۷. فیلد تاریخ شمسی (format: jalali-date از فرم‌ساز): مقدار نامعتبر ذخیره
+    // نمی‌شود و مقدار معتبر با ارقام لاتین و قالب یکدست YYYY/MM/DD می‌نشیند.
+    for (const [fieldName, def] of Object.entries(props)) {
+      if (def && def.format === 'jalali-date' && data[fieldName] !== undefined && data[fieldName] !== '') {
+        const parsed = parseJalaliDateStr(data[fieldName]);
+        if (!parsed) throw new Error(`تاریخ شمسی فیلد «${def.title || fieldName}» معتبر نیست؛ قالب درست: ۱۴۰۵/۰۱/۰۱`);
+        data[fieldName] = parsed;
+      }
+    }
+
+    // ۲٫۸. قالب‌های استاندارد (date/time/email/uri/...) را Ajv بدون ajv-formats
+    // نادیده می‌گیرد؛ مقدار بدقالب نباید ذخیره شود.
+    for (const [fieldName, def] of Object.entries(props)) {
+      if (def && def.format && def.format !== 'jalali-date'
+          && data[fieldName] !== undefined && data[fieldName] !== ''
+          && !isValidFormat(def.format, data[fieldName])) {
+        throw new Error(`فیلد «${def.title || fieldName}» باید ${FORMAT_LABELS[def.format] || 'قالب معتبر'} باشد.`);
+      }
+    }
+
+    // ۳. اعتبارسنجی داده ورودی در برابر اسکیمای نسخه فعال (با الزام‌های نقش)
+    const validate = ajv.compile(effectiveSchema);
     const valid = validate(data);
     if (!valid) {
       const errorMsg = validate.errors.map(e => `${e.instancePath || 'ریشه'}: ${e.message}`).join('، ');
       throw new Error(`داده‌های ارسالی با ساختار استاندارد فرم همخوانی ندارند: ${errorMsg}`);
-    }
-
-    // ۳. بررسی دسترسی سطح فیلد (Field-Level Permissions)
-    const roleCode = user.role_code || user.role;
-    const permissions = formRepo.getFormPermissions(form.id);
-    const userFormAcl = permissions.find(p => p.role_code === roleCode);
-
-    if (userFormAcl && userFormAcl.field_rules_json) {
-      const fieldRules = JSON.parse(userFormAcl.field_rules_json || '{}');
-      for (const [fieldName, rule] of Object.entries(fieldRules)) {
-        if (rule === 'read_only' && data[fieldName] !== undefined) {
-          // اگر فیلد فقط خواندنی است نباید توسط این نقش ویرایش شود
-          delete data[fieldName];
-        }
-      }
     }
 
     let submissionId;
@@ -242,10 +317,18 @@ class FormService {
     };
   }
 
-  async listSubmissions(hospitalId, formIdOrSlug) {
+  // ثبت‌های یک فرم: تأییدکننده همه را می‌بیند (صف تأیید)، بقیه فقط ثبت‌های
+  // خودشان را. قبلاً هر سمتِ دارای view همه ثبت‌ها را با نام ثبت‌کننده و
+  // data_json می‌گرفت و پاسخ همکارانش نشت می‌کرد. بدون کاربر: خالی.
+  async listSubmissions(hospitalId, formIdOrSlug, user) {
     const form = formRepo.findFormByIdOrSlug(hospitalId, formIdOrSlug);
     if (!form) throw new Error('فرم یافت نشد');
-    return formRepo.findSubmissions(hospitalId, form.id);
+    if (!user || !user.id) return [];
+    // client_token شناسه ضدتکرار ارسال است و نباید در فهرست ثبت‌ها برگردد.
+    const all = formRepo.findSubmissions(hospitalId, form.id)
+      .map(({ client_token, ...s }) => s);
+    if (evaluatePolicy(user, form.slug, 'approve').allowed) return all;
+    return all.filter((s) => s.user_id === user.id);
   }
 
   async reviewSubmission(formIdOrSlug, submissionId, reviewerUser, { status, rejection_reason }) {
@@ -256,6 +339,24 @@ class FormService {
     if (!form) throw new Error('فرم یافت نشد');
     const sub = formRepo.findSubmissionById(reviewerUser.hospital_id, submissionId);
     if (!sub || sub.form_id !== form.id) throw new Error('پاسخ ثبت‌شده یافت نشد');
+    // گردش‌کار یک‌طرفه است: فقط ثبتِ در انتظار (submitted) بازبینی می‌شود؛
+    // تأیید/رد دوباره وضعیت نهایی را بی‌سروصدا عوض می‌کرد. رد بدون دلیل هم
+    // برای پرکننده قابل پیگیری نیست و ثبت‌کننده نباید پاسخ خودش را تأیید کند.
+    if (sub.status !== 'submitted') {
+      const err = new Error('این پاسخ قبلاً بازبینی شده و وضعیت نهایی آن قابل تغییر نیست.');
+      err.status = 409;
+      throw err;
+    }
+    if (status === 'rejected' && !String(rejection_reason || '').trim()) {
+      const err = new Error('برای رد پاسخ، نوشتن دلیل الزامی است.');
+      err.status = 400;
+      throw err;
+    }
+    if (sub.user_id === reviewerUser.id) {
+      const err = new Error('ثبت‌کننده نمی‌تواند پاسخ خودش را بازبینی کند؛ تأییدکننده دیگری لازم است.');
+      err.status = 403;
+      throw err;
+    }
 
     formRepo.updateSubmissionReview({
       hospitalId: reviewerUser.hospital_id,

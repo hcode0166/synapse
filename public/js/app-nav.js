@@ -127,6 +127,9 @@
   // حقیقت یکی بماند؛ اگر سایدبار گروهی جدید بگیرد، اینجا هم خودکار می‌آید.
   function ensureSheet() {
     let sh = document.getElementById('appSheet');
+    // هویت شیت مال سمت فعلی است: با تعویض سمت/کاربر شیت کهنه دور ریخته و از نو ساخته می‌شود
+    const ownerKey = S.user ? [S.user.id || '', S.user.role_code || '', S.user.full_name || ''].join('|') : '';
+    if (sh && sh.dataset.owner !== ownerKey) { sh.remove(); sh = null; }
     if (!sh) {
       sh = document.createElement('div');
       sh.id = 'appSheet';
@@ -150,6 +153,7 @@
           </div>
           <div class="app-sheet-scroll" id="appSheetScroll"></div>
         </div>`;
+      sh.dataset.owner = ownerKey;
       document.body.appendChild(sh);
     }
     return sh;
@@ -170,7 +174,7 @@
            <button type="button" class="nitem app-nitem" onclick="go('guide');appNavCloseMore();"><span class="ic">${iconOf('help')}</span><span class="ntxt">راهنمای نقش من</span></button>
            <button type="button" class="nitem app-nitem" onclick="openTour();appNavCloseMore();"><span class="ic">${iconOf('star')}</span><span class="ntxt">راهنمای گام‌به‌گام</span></button>
            <button type="button" class="nitem app-nitem" onclick="appNavCloseMore();appNavOpenDana()"><span class="ic">${iconOf('message')}</span><span class="ntxt">گفتگو با دانا</span></button>
-           <button type="button" class="nitem app-nitem" onclick="appNavCloseMore();if(window.toggleSettDrawer)window.toggleSettDrawer(true);"><span class="ic">${iconOf('palette')}</span><span class="ntxt">تنظیمات ظاهری</span></button>
+           <button type="button" class="nitem app-nitem" data-open-sett-drawer="1" onclick="appNavCloseMore();if(window.toggleSettDrawer)window.toggleSettDrawer(true);"><span class="ic">${iconOf('palette')}</span><span class="ntxt">تنظیمات ظاهری</span></button>
          </div></div>`;
     // بج‌های کارتابل را هم به آیتم‌های شیت منتقل کن
     try {
@@ -222,6 +226,8 @@
     if (!inside) {
       const b = document.getElementById('appTabbar');
       if (b) b.remove();
+      const sh = document.getElementById('appSheet');
+      if (sh) sh.remove();
       document.body.classList.remove('has-app-tabbar', 'app-sheet-open');
       if (window.appNavCloseMore) window.appNavCloseMore();
     }

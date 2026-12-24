@@ -21,6 +21,32 @@ const ROLE_FA = {
   social_worker:'مددکار اجتماعی', logistics_manager:'مدیر خدمات پشتیبانی',
 };
 
+// نام‌های مستعار سازگاری -> نقش اصلی؛ آینه رجیستری واحد نقش‌ها در بک‌اند
+// (src/config/role-registry.js). بررسی‌های فرانت باید اول کد را به نقش اصلی
+// حل کنند، وگرنه کاربر با کد مستعار پنل/دکمه/دامنه محور سمت خودش را نمی‌بیند.
+const ROLE_ALIAS_TO_CANONICAL = {
+  hospital_admin:'admin', quality_manager:'quality_control_manager',
+  supervisor_clinical:'clinical_supervisor', infection_supervisor:'infection_control_supervisor',
+  breastfeeding:'breastfeeding_specialist', nurse:'staff_nurse',
+  safety_officer:'patient_safety_officer', env_health:'environmental_health_officer',
+  equipment:'medical_equipment_engineer', him_officer:'medical_records_manager',
+  hr_officer:'hr_manager',
+};
+function canonicalRoleCode(code){ return ROLE_ALIAS_TO_CANONICAL[code] || code; }
+
+// برچسب فارسی سمت برای همه کدها: چند نقش اصلی در ROLE_FA نبودند و کدهای
+// مستعار هم برچسب نداشتند، پس مسئول سنجه با کد مستعار (مثل safety_officer)
+// در نماهای شواهد/جست‌وجو/گزارش «—» می‌شد و در گروه‌بندی گزارش با بقیه
+// بی‌برچسب‌ها یکی می‌شد. اول نقش‌های اصلی جاافتاده، بعد مستعار از اصلی.
+Object.assign(ROLE_FA, {
+  pharmacist:'داروساز', lab_manager:'مسئول آزمایشگاه',
+  imaging_manager:'مسئول تصویربرداری', blood_bank:'مسئول بانک خون',
+  disaster_officer:'مسئول بحران و بلایا',
+});
+for (const [alias, canonical] of Object.entries(ROLE_ALIAS_TO_CANONICAL)) {
+  if (!ROLE_FA[alias] && ROLE_FA[canonical]) ROLE_FA[alias] = ROLE_FA[canonical];
+}
+
 // برچسب فارسی هر مجوز + ماژولی که به آن تعلق دارد — برای فرم ساخت/ویرایش نقش سفارشی.
 // کلیدها باید دقیقاً با رشته‌های permissions در جدول roles یکی باشند.
 const PERM_GROUPS = [
@@ -200,7 +226,7 @@ const ROLE_AXES = {
 // به دلیل fallback به '*' کل ۳۹۵ سنجه را می‌دید.
 function roleScope(){
   const u = S.user || {};
-  const sc = ROLE_AXES[u.role_code] ?? ROLE_AXES[u.role];
+  const sc = ROLE_AXES[canonicalRoleCode(u.role_code)] ?? ROLE_AXES[canonicalRoleCode(u.role)];
   if (sc !== undefined) return sc;
   return (u.permissions || []).includes('view_all_dashboards') ? '*' : [];
 }
@@ -302,10 +328,11 @@ function applyTheme(mode,save){
   if(btn){
     btn.style.display='';
     btn.setAttribute('aria-pressed', String(m==='dark'));
-    btn.setAttribute('aria-label', m==='light' ? '   ' : '    ');
+    btn.setAttribute('aria-label', m==='light' ? 'تغییر به حالت تیره' : 'تغییر به حالت روشن');
+    btn.textContent = m==='light' ? '🌙' : '☀';
   }
   const fab=document.getElementById('synThemeFab');
-  if(fab) fab.innerHTML = m==='light' ? '  ' : '   ';
+  if(fab) fab.textContent = m==='light' ? '🌙 حالت تیره' : '☀️ تم روشن کلینیکی';
 }
 function applyAnim(on,save){
   document.documentElement.setAttribute('data-anim', on?'on':'off');

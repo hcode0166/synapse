@@ -139,6 +139,7 @@ function merInsert(b, hospitalId, reportedBy, source) {
 
 router.get('/users/medical-errors/list', authRequired, requirePermission('manage_medical_error_reports'), hospitalScope, (req, res) => {
   try {
+    const canSeeConfidential = (req.user.permissions || []).includes('view_confidential_records');
     const params = [req.hospitalId];
     let sql = 'SELECT * FROM medical_error_reports WHERE hospital_id = ?';
     const qEval = matchFa(MER_EVAL_STATUSES, req.query.evaluation_status);
@@ -148,12 +149,18 @@ router.get('/users/medical-errors/list', authRequired, requirePermission('manage
     if (req.query.never_events_only) { sql += " AND never_event_code IS NOT NULL AND never_event_code <> ''"; }
     sql += applyYearFilter(req, params, 'created_at');
     sql += ' ORDER BY created_at DESC';
-    res.json({ reports: query(sql, params).rows, eval_statuses: MER_EVAL_STATUSES });
+    const rows = query(sql, params).rows.map(r => {
+      if (!canSeeConfidential || Number(r.is_anonymous_submission) === 1) {
+        return { ...r, reported_by: null };
+      }
+      return r;
+    });
+    res.json({ reports: rows, eval_statuses: MER_EVAL_STATUSES });
   } catch (err) { res.status(500).json({ error: 'خطای سرور' }); }
 });
 
-// ثبت گزارش توسط کاربر واردشده
-router.post('/users/medical-errors', authRequired, requireAnyPermission('submit_medical_error_report', 'manage_medical_error_reports'), hospitalScope, (req, res) => {
+// ثبت گزارش داوطلبانه خطا و نزدیک‌به‌خطا — طبق استاندارد فرهنگ ایمنی نسل ششم برای همه کارکنان بیمارستان باز است
+router.post('/users/medical-errors', authRequired, hospitalScope, (req, res) => {
   const bad = merValidate(req.body || {});
   if (bad) return res.status(400).json({ error: bad });
   try {

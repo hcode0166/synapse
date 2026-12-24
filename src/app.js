@@ -37,20 +37,26 @@ process.on('uncaughtException', (err) => {
 const app = express();
 
 // [SYNAPSE_SUBPATH_MIDDLEWARE]
+// پشتیبانی هم‌زمان از مسیر ریشه (/) و زیرمسیر (/synapse) حتی زمانی که BASE_PATH تنظیم نشده است
+// تا ارجاع‌های استاتیک /synapse/dist/* در index.html و catalog.html روی اجرای پیش‌فرض npm start خطای ۴۰۴ ندهند.
 const BASE_PATH = (process.env.BASE_PATH || '').replace(/\/+$/, '');
-if (BASE_PATH) {
-  app.use((req, res, next) => {
-    if (req.url === BASE_PATH) {
-      return res.redirect(301, BASE_PATH + '/');
+const SUBPATH_PREFIXES = Array.from(new Set([BASE_PATH, '/synapse'].filter(Boolean)));
+app.use((req, res, next) => {
+  for (const pfx of SUBPATH_PREFIXES) {
+    if (req.url === pfx) {
+      return res.redirect(301, pfx + '/');
     }
-    if (req.url.startsWith(BASE_PATH + '/') || req.url.startsWith(BASE_PATH + '?')) {
-      req.url = req.url.slice(BASE_PATH.length) || '/';
+    if (req.url.startsWith(pfx + '/') || req.url.startsWith(pfx + '?')) {
+      req.url = req.url.slice(pfx.length) || '/';
+      break;
     }
-    next();
-  });
-}
+  }
+  next();
+});
 
-app.set('trust proxy', 1);
+if (process.env.TRUST_PROXY !== '0') {
+  app.set('trust proxy', 1);
+}
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, '../views'));
 
@@ -93,6 +99,7 @@ app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 app.get('/sw.js', (req, res) => {
   res.set('Cache-Control', 'no-store, max-age=0');
+  res.set('Service-Worker-Allowed', '/');
   res.type('application/javascript');
   res.sendFile(path.join(__dirname, '../public/sw.js'));
 });
@@ -297,7 +304,11 @@ app.use((err, req, res, next) => {
   let userMessage = 'خطای داخلی سرور';
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) { statusCode = 400; userMessage = 'JSON نامعتبر'; }
   else if (err.code === 'LIMIT_FILE_SIZE') { statusCode = 400; userMessage = 'حجم فایل زیاد است'; }
-  else if (err.name === 'ZodError' || err.name === 'ValidationError' || err.status === 400 || (err.message && err.message.includes('ساختار استاندارد فرم همخوانی ندارند'))) {
+  else if (typeof err.status === 'number' && err.status >= 400 && err.status < 500) {
+    statusCode = err.status;
+    userMessage = err.message || 'درخواست نامعتبر است';
+  }
+  else if (err.name === 'ZodError' || err.name === 'ValidationError' || (err.message && err.message.includes('ساختار استاندارد فرم همخوانی ندارند'))) {
     statusCode = 400;
     userMessage = err.message || 'اطلاعات ارسالی نامعتبر است';
   }

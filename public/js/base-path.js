@@ -1,10 +1,17 @@
 (function () {
-  var BASE = '/synapse';
+  // Mount detection: shared-host subpath deploy lives under /synapse,
+  // the dedicated server serves the app at the domain root. Hardcoding
+  // /synapse on a root deploy rewrote /api/server-time to
+  // /synapse/api/server-time, which returned SPA HTML instead of JSON
+  // (server-time sync JSON parse error, first root request failing).
+  var BASE = (location.pathname === '/synapse' || location.pathname.indexOf('/synapse/') === 0)
+    ? '/synapse' : '';
   window.__SYNAPSE_BASE__ = BASE;
 
   var APP_ROOT_RE = /^\/(api|img|bg|fonts|css|js|dist|public|accreditation|uploads|admin313|healthz|catalog\.html|index\.html|sw\.js|manifest\.json|apple-touch-icon\.png)(?:[/?#]|$)/;
 
   function withBase(url) {
+    if (!BASE) return url;
     if (typeof url !== 'string' || !url) return url;
     if (url === BASE || url.indexOf(BASE + '/') === 0 || url.indexOf(BASE + '?') === 0 || url.indexOf(BASE + '#') === 0) {
       return url;
@@ -73,7 +80,7 @@
     navigator.serviceWorker.register = function (scriptURL, options) {
       var u = typeof scriptURL === 'string' ? withBase(scriptURL) : scriptURL;
       var opts = Object.assign({}, options || {});
-      if (!opts.scope) opts.scope = BASE + '/';
+      if (!opts.scope) opts.scope = BASE ? BASE + '/' : '/';
       return origReg(u, opts);
     };
   }

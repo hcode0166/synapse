@@ -181,7 +181,7 @@ function runMigration() {
       corrective_actions TEXT,
       follow_up_date TEXT,
       
-      status TEXT DEFAULT 'completed',
+      status TEXT DEFAULT 'in_progress',
       reviewed_by TEXT,
       review_date TEXT,
       notes TEXT,
@@ -208,7 +208,7 @@ function runMigration() {
       autoclaved_kg REAL DEFAULT 0,
 
       autoclave_cycle_no TEXT,
-      spore_test_status TEXT DEFAULT 'negative',
+      spore_test_status TEXT DEFAULT 'pending',
       chemical_indicator_pass INTEGER DEFAULT 0,
       disposal_manifest_no TEXT,
       contractor_truck_no TEXT,

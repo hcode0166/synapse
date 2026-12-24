@@ -1345,7 +1345,7 @@
 
       // انتصاب هوشمند پرسنل امضا در صورتی که خالی باشد
       if (!docStore.author_id) {
-        const qcUser = hospitalUsers.find(u => u.role_code === 'quality_control_manager' || u.role_code === 'accreditation_manager') || hospitalUsers[0];
+        const qcUser = hospitalUsers.find(u => u.role_code === 'quality_control_manager' || u.role_code === 'quality_manager' || u.role_code === 'accreditation_manager') || hospitalUsers[0];
         if (qcUser) {
           docStore.author_id = qcUser.id;
           docStore.author_name = qcUser.full_name + ' (' + qcUser.role_title + ')';

@@ -12,7 +12,7 @@ const {
 class FormController {
   async listForms(req, res) {
     const hospitalId = req.user.hospital_id;
-    const forms = await formService.listForms(hospitalId);
+    const forms = await formService.listForms(hospitalId, req.user);
     res.json(forms);
   }
 
@@ -74,7 +74,7 @@ class FormController {
   async getSubmissions(req, res) {
     const hospitalId = req.user.hospital_id;
     const { id } = req.params;
-    const submissions = await formService.listSubmissions(hospitalId, id);
+    const submissions = await formService.listSubmissions(hospitalId, id, req.user);
     res.json(submissions);
   }
 

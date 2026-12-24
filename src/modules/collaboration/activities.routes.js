@@ -245,7 +245,13 @@ router.get('/activities/records', authRequired, hospitalScope, (req, res) => {
       FROM activity_records ar JOIN activity_types at ON ar.activity_type_id = at.id
       JOIN users u ON ar.recorded_by = u.id WHERE ar.hospital_id = ?`;
     const params = [req.hospitalId];
-    if (!req.user.permissions.includes('view_all_activity_records')) { sql += ' AND ar.recorded_by = ?'; params.push(req.user.id); }
+    if (!req.user.permissions.includes('view_all_activity_records')) {
+      sql += ' AND ar.recorded_by = ?';
+      params.push(req.user.id);
+    } else if (!req.user.permissions.includes('view_confidential_records')) {
+      sql += ' AND (COALESCE(ar.is_confidential, 0) = 0 OR ar.recorded_by = ?)';
+      params.push(req.user.id);
+    }
     sql += applyYearFilter(req, params, 'ar.created_at');
     sql += ' ORDER BY ar.created_at DESC LIMIT 50';
     const result = query(sql, params);
@@ -268,6 +274,9 @@ router.get('/activities/records/:id', authRequired, hospitalScope, (req, res) =>
     if (!r) return res.status(404).json({ error: 'فعالیت یافت نشد' });
     if (!req.user.permissions.includes('view_all_activity_records') && r.recorded_by !== req.user.id) {
       return res.status(403).json({ error: 'دسترسی ندارید' });
+    }
+    if (Number(r.is_confidential) === 1 && r.recorded_by !== req.user.id && !req.user.permissions.includes('view_confidential_records')) {
+      return res.status(403).json({ error: 'دسترسی به رکورد محرمانه ندارید' });
     }
     const schema = parseFormSchema(r.form_schema).schema || [];
     res.json({ record: { ...recordRow(r), form_schema: schema } });

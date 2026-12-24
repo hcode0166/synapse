@@ -28,7 +28,8 @@
     if (!window.S || !window.S.user) return true;
     const u = window.S.user;
     const perms = u.permissions || [];
-    if (u.role_code === "admin" || u.role_code === "hospital_president" || u.role_code === "quality_control_manager" || u.role_code === "accreditation_manager" || perms.includes("view_all_dashboards")) {
+    const _rc = (typeof canonicalRoleCode === "function" ? canonicalRoleCode(u.role_code) : u.role_code);
+    if (_rc === "admin" || _rc === "hospital_president" || _rc === "quality_control_manager" || _rc === "accreditation_manager" || perms.includes("view_all_dashboards")) {
       return true;
     }
     const norm = (s) => (typeof window.hassanNormCode === "function" ? window.hassanNormCode(s) : String(s||"").trim());
@@ -2661,7 +2662,7 @@
             نام فایل: <bdi dir="ltr" style="font-family:monospace;color:#fff;">${escapeHtml(raw.file_name || it.code)}</bdi> · حجم فایل: <b>${it.status}</b> · ثبت‌کننده: <b>${escapeHtml(it.author)}</b>
           </div>
           ${it.actionUrl ? `
-            <a href="${it.actionUrl}" target="_blank" class="btn btn--success btn--sm" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:7px 14px;">
+            <a href="${it.actionUrl}" target="_blank" rel="noopener noreferrer" class="btn btn--success btn--sm" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:7px 14px;">
               <span>📥</span> <span>دانلود و باز کردن فایل ضمیمه</span>
             </a>
           ` : ''}
@@ -2915,7 +2916,7 @@ function renderArtifactsCardsTrackHtml(measureCode, items, activeTab) {
               <span>👁️</span> <span>مشاهده و ویرایش سند</span>
             </a>
             ${item.attachment_name ? `
-              <a href="/synapse/api/documents/${item.id}/attachment" target="_blank" class="btn btn--ghost btn--sm" style="display:inline-flex;align-items:center;justify-content:center;padding:7px 10px;border-radius:8px;font-size:12px;color:var(--sn-gold-light);border:1px solid rgba(212,175,90,0.3);" title="دانلود فایل پیوست: ${escapeHtml(item.attachment_name)}">
+              <a href="/synapse/api/documents/${item.id}/attachment" target="_blank" rel="noopener noreferrer" class="btn btn--ghost btn--sm" style="display:inline-flex;align-items:center;justify-content:center;padding:7px 10px;border-radius:8px;font-size:12px;color:var(--sn-gold-light);border:1px solid rgba(212,175,90,0.3);" title="دانلود فایل پیوست: ${escapeHtml(item.attachment_name)}">
                 📥
               </a>
             ` : ''}
@@ -3015,7 +3016,7 @@ function renderArtifactsCardsTrackHtml(measureCode, items, activeTab) {
               <span>🔍</span> <span>مشاهده شناسنامه و فلوچارت</span>
             </button>
             ${item.file_path ? `
-              <a href="/synapse/api/processes/${item.id}/file" target="_blank" class="btn btn--ghost btn--sm" style="display:inline-flex;align-items:center;justify-content:center;padding:7px 10px;border-radius:8px;font-size:12px;color:var(--sn-gold-light);border:1px solid rgba(212,175,90,0.3);" title="دانلود دیاگرام">
+              <a href="/synapse/api/processes/${item.id}/file" target="_blank" rel="noopener noreferrer" class="btn btn--ghost btn--sm" style="display:inline-flex;align-items:center;justify-content:center;padding:7px 10px;border-radius:8px;font-size:12px;color:var(--sn-gold-light);border:1px solid rgba(212,175,90,0.3);" title="دانلود دیاگرام">
                 📥
               </a>
             ` : ''}
@@ -3058,7 +3059,7 @@ function renderArtifactsCardsTrackHtml(measureCode, items, activeTab) {
           </div>
 
           <div style="display:flex;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);">
-            <a href="/synapse/api/evidence/${item.id}/download" target="_blank" class="btn btn--primary btn--sm" style="flex:1;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12px;padding:7px 12px;border-radius:8px;">
+            <a href="/synapse/api/evidence/${item.id}/download" target="_blank" rel="noopener noreferrer" class="btn btn--primary btn--sm" style="flex:1;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12px;padding:7px 12px;border-radius:8px;">
               <span>📥</span> <span>دریافت و مشاهده فایل</span>
             </a>
           </div>
@@ -3865,8 +3866,8 @@ function renderArtifactsCardsTrackHtml(measureCode, items, activeTab) {
         <div style="text-align:center;padding:24px;border:2px dashed rgba(212,175,90,0.3);border-radius:12px;background:rgba(23,31,44,0.5);margin-bottom:16px">
           <div style="display:flex;justify-content:center;margin-bottom:10px">${ICONS.uploadBig}</div>
           <div style="font-weight:700;color:var(--sn-gold-light);margin-bottom:6px">فایل شواهد، صورت‌جلسه، گزارش یا تصویر را بکشید یا انتخاب کنید</div>
-          <div style="font-size:11.5px;color:var(--sn-text-muted);margin-bottom:14px">پشتیبانی از فرمت‌های PDF, JPG, PNG, DOCX تا سقف ۱۰ مگابایت</div>
-          <input type="file" id="snEvidenceFile" style="display:none" accept=".pdf,.jpg,.jpeg,.png,.docx" onchange="HassanHub.uploadEvidenceFile('${code}')">
+          <div style="font-size:11.5px;color:var(--sn-text-muted);margin-bottom:14px">فرمت‌های مجاز: PDF، JPG، PNG، WEBP — حداکثر ۵ مگابایت</div>
+          <input type="file" id="snEvidenceFile" style="display:none" accept=".pdf,.jpg,.jpeg,.png,.webp" onchange="HassanHub.uploadEvidenceFile('${code}')">
           <button type="button" class="btn btn--success btn--md" onclick="document.getElementById('snEvidenceFile').click()">
             انتخاب فایل از کامپیوتر
           </button>

@@ -5,6 +5,7 @@
 const express = require('express');
 const router = express.Router();
 const common = require('../common');
+const { canonicalRole, codesForCanonical } = require('../../config/role-registry');
 const {
   query, db, authRequired, requirePermission, requireAnyPermission,
   hospitalScope, requireFeature, scopeFor, axisCodeOf, measureAllowed,
@@ -104,13 +105,19 @@ router.get('/nursing/hierarchy', authRequired, hospitalScope, (req, res) => {
        WHERE s.hospital_id = ? ORDER BY s.sort_order, s.created_at`, [req.hospitalId]).rows;
 
     // سوپروایزرهای آموزشی/کنترل عفونت از روی نقش موجودشان — نه ردیف تازه
+    // هر دو شکل کد (اصلی و مستعار) از رجیستری واحد نقش‌ها، وگرنه کاربر با
+    // کد مستعار سوپروایزر کنترل عفونت در فهرست پیوندی دیده نمی‌شد.
+    const linkedCodes = [
+      ...codesForCanonical('education_supervisor'),
+      ...codesForCanonical('infection_control_supervisor'),
+    ];
     const linkedSupervisors = query(
       `SELECT u.id as user_id, u.full_name as user_name, r.code as role_code, r.title_fa as role_title,
               c.can_cover_clinical, c.note
        FROM users u JOIN roles r ON r.id = u.role_id
        LEFT JOIN nursing_cross_cover c ON c.hospital_id = u.hospital_id AND c.user_id = u.id
-       WHERE u.hospital_id = ? AND u.is_active = 1 AND r.code IN ('education_supervisor','infection_control_supervisor')
-       ORDER BY r.code`, [req.hospitalId]).rows;
+       WHERE u.hospital_id = ? AND u.is_active = 1 AND r.code IN (${linkedCodes.map(() => '?').join(',')})
+       ORDER BY r.code`, [req.hospitalId, ...linkedCodes]).rows;
 
     const wards = query(
       `SELECT w.id, w.title, w.icon, w.sort_order,
@@ -175,7 +182,7 @@ router.put('/nursing/cross-cover/:userId', authRequired, requirePermission('mana
       `SELECT u.id, r.code as role_code FROM users u JOIN roles r ON r.id = u.role_id
        WHERE u.id = ? AND u.hospital_id = ?`, [req.params.userId, req.hospitalId]).rows[0];
     if (!u) return res.status(404).json({ error: 'کاربر یافت نشد' });
-    if (!['education_supervisor', 'infection_control_supervisor'].includes(u.role_code)) {
+    if (!['education_supervisor', 'infection_control_supervisor'].includes(canonicalRole(u.role_code))) {
       return res.status(400).json({ error: 'این پرچم فقط برای سوپروایزر آموزشی یا کنترل عفونت است' });
     }
     const b = req.body || {};
@@ -271,9 +278,13 @@ router.get('/nursing/roster', authRequired, hospitalScope, (req, res) => {
        LEFT JOIN users d1 ON d1.id = w.deputy1_id
        LEFT JOIN users d2 ON d2.id = w.deputy2_id
        WHERE w.hospital_id = ? ORDER BY w.sort_order, w.created_at`, [req.hospitalId]).rows;
+    // هر دو شکل کد پرستار (اصلی و مستعار) از رجیستری واحد نقش‌ها، وگرنه
+    // کاربر با کد مستعار در روستر بخش‌ها دیده نمی‌شد.
+    const nurseCodes = codesForCanonical('staff_nurse');
     const nurses = query(
       `SELECT u.id, u.full_name, u.department FROM users u JOIN roles r ON r.id = u.role_id
-       WHERE u.hospital_id = ? AND u.is_active = 1 AND r.code = 'staff_nurse'`, [req.hospitalId]).rows;
+       WHERE u.hospital_id = ? AND u.is_active = 1 AND r.code IN (${nurseCodes.map(() => '?').join(',')})`,
+      [req.hospitalId, ...nurseCodes]).rows;
     const out = wards.map(w => ({ ...w, staff_nurses: nurses.filter(n => n.department === w.title) }));
     res.json({ wards: out });
   } catch (err) { console.error('[NursingHierarchy]', err); res.status(500).json({ error: 'خطای سرور' }); }

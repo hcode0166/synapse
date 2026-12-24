@@ -30,8 +30,7 @@
   function matchDir(m) {
     if (dirState.g !== 'all' && m.g !== dirState.g) return false;
     if (!dirState.q) return true;
-    var q = dirState.q.toLowerCase();
-    return (m.t + ' ' + m.d + ' ' + m.k).toLowerCase().indexOf(q) !== -1;
+    return U.matchQ(m.t + ' ' + m.d + ' ' + m.k, dirState.q);
   }
 
   function renderTiles() {
@@ -74,7 +73,7 @@
   function renderDemo() {
     var tb = $('#demoRows');
     if (tb) tb.innerHTML = D.DEMO_ROWS.map(function (r) {
-      return '<tr><td>' + esc(r.r) + '</td><td class="u">' + esc(r.u) + '</td><td class="p">Demo@2026</td></tr>';
+      return '<tr><td>' + esc(r.r) + '</td><td>در جلسهٔ ارائه</td></tr>';
     }).join('');
     var p = $('#demoPaths');
     if (p) p.innerHTML = D.PATHS.map(function (x) {

@@ -94,6 +94,7 @@ const DOC_STATUSES = ['draft', 'approved', 'active', 'archived'];
 const SIGNOFF_ROLES = ['preparer', 'approver', 'ratifier'];
 // فیلدهای متنی قابل ویرایش سند — یک منبع واحد برای INSERT/UPDATE/اسنپ‌شات نسخه
 const docCodes = require('../../services/doc-codes');
+const { canonicalRole, codesForAny } = require('../../config/role-registry');
 
 /**
  * ویرایش فرم‌ها: یا مجوز کاملِ manage_documents، یا دسترسی موردیِ
@@ -105,7 +106,7 @@ function canEditDocuments(req, res, next) {
   const perms = (req.user && req.user.permissions) || [];
   const scope = scopeFor(req.user.role_code, perms);
   // مدیران کلان با دسترسی کامل به همه‌ی محورها
-  if (scope === "*" || perms.includes("view_all_dashboards") || req.user.role_code === "admin") {
+  if (scope === "*" || perms.includes("view_all_dashboards") || canonicalRole(req.user.role_code) === "admin") {
     return next();
   }
   // بررسی ویرایشگرهای موردی منتصب
@@ -214,7 +215,7 @@ router.get('/documents/:id', authRequired, requireAnyPermission('view_documents'
 router.post('/documents', authRequired, hospitalScope, async (req, res) => {
   const perms = (req.user && req.user.permissions) || [];
   const scope = scopeFor(req.user.role_code, perms);
-  const isGlobalManager = scope === "*" || perms.includes("view_all_dashboards") || req.user.role_code === "admin";
+  const isGlobalManager = scope === "*" || perms.includes("view_all_dashboards") || canonicalRole(req.user.role_code) === "admin";
 
   if (!isGlobalManager) {
     if (!perms.includes("manage_documents") && !perms.includes("edit_measure_status")) {
@@ -311,13 +312,15 @@ router.get('/tenures/at', authRequired, hospitalScope, (req, res) => {
     const on = String(req.query.date || '').slice(0, 10);
     const code = req.query.role_code || null;
     if (!on) return res.status(400).json({ error: 'تاریخ الزامی است' });
+    // کد ذخیره‌شده تصدی ممکن است شکل مستعار/اصلی دیگر باشد؛ هر دو شکل گرفته شود.
+    const codes = code ? codesForAny(code) : [];
     const rows = query(
       `SELECT t.role_code, t.role_title, t.started_on, t.ended_on, u.full_name, u.id AS user_id
          FROM role_tenures t JOIN users u ON u.id = t.user_id
-        WHERE t.hospital_id = ? ${code ? 'AND t.role_code = ?' : ''}
+        WHERE t.hospital_id = ? ${code ? `AND t.role_code IN (${codes.map(() => '?').join(',')})` : ''}
           AND t.started_on <= ? AND (t.ended_on IS NULL OR t.ended_on >= ?)
         ORDER BY t.role_title`,
-      code ? [req.hospitalId, code, on, on] : [req.hospitalId, on, on]).rows;
+      code ? [req.hospitalId, ...codes, on, on] : [req.hospitalId, on, on]).rows;
     res.json({ date: on, holders: rows });
   } catch (err) { res.status(500).json({ error: 'خطای سرور' }); }
 });

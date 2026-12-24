@@ -9,6 +9,7 @@ const bcrypt = require('bcryptjs');
 
 const { query, db } = require('../config/database-sqlite');
 const config = require('../config/app');
+const { canonicalRole } = require('../config/role-registry');
 const {
   authRequired, requirePermission, requireAnyPermission,
   hospitalScope, requireFeature
@@ -90,7 +91,7 @@ function sortTree(list) {
 // User & Role helpers
 function canAssignRole(actor, roleRow) {
   if (!roleRow) return false;
-  if (roleRow.code === 'admin') return actor.permissions.includes('manage_roles');
+  if (canonicalRole(roleRow.code) === 'admin') return actor.permissions.includes('manage_roles');
   const rolePerms = typeof roleRow.permissions === 'string' ? JSON.parse(roleRow.permissions) : (roleRow.permissions || []);
   if (rolePerms.includes('manage_roles')) return actor.permissions.includes('manage_roles');
   return true;
@@ -163,6 +164,15 @@ function originalName(file) {
 
 async function storeUploadedFile(file) {
   const isImage = file.mimetype.startsWith('image/');
+  if (!isImage) {
+    const hdr = file.buffer && file.buffer.length >= 5 ? file.buffer.subarray(0, 5).toString('ascii') : '';
+    if (hdr !== '%PDF-') {
+      const err = new Error('محتوای فایل یک سند PDF معتبر نیست');
+      err.status = 400;
+      err.isUploadValidation = true;
+      throw err;
+    }
+  }
   const filename = `${uuid()}.${isImage ? 'webp' : 'pdf'}`;
   const filePath = path.join(config.upload.dir, filename);
   if (isImage) await compressImage(file.buffer, filePath);

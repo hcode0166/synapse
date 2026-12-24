@@ -129,8 +129,16 @@ function evidenceGuard(req, entityType, entityId) {
 // multer نام اصلی فایل را طبق RFC-7578 به‌صورت latin1 می‌خواند؛ نام فارسی بدون این تبدیل
 // در پایگاه‌داده به‌شکل «Ú¯ÙØ§ÙÛ.pdf» ذخیره می‌شود.
 function originalName(file) {
-  try { return Buffer.from(file.originalname, 'latin1').toString('utf8'); }
-  catch (e) { return file.originalname; }
+  let raw = file.originalname || 'evidence';
+  try { raw = Buffer.from(file.originalname, 'latin1').toString('utf8'); } catch (e) {}
+  raw = path.basename(String(raw)).replace(/[\r\n"\\]/g, '_');
+  const isImage = file.mimetype && file.mimetype.startsWith('image/');
+  if (!isImage && !/\.pdf$/i.test(raw)) {
+    raw = raw.replace(/\.[a-z0-9]{1,8}$/i, '') + '.pdf';
+  } else if (isImage && !/\.(jpe?g|png|webp)$/i.test(raw)) {
+    raw = raw.replace(/\.[a-z0-9]{1,8}$/i, '') + '.webp';
+  }
+  return raw;
 }
 
 function hasPerm(req, perm) {
@@ -138,10 +146,25 @@ function hasPerm(req, perm) {
   return p.includes('*') || p.includes(perm);
 }
 
-// فهرست شواهد یک موجودیت
+const EVIDENCE_READ_PERMS = {
+  measure: ['view_accreditation_full_tree', 'edit_measure_status', 'view_measure_status_readonly'],
+  audit: ['view_audits', 'manage_audits', 'view_all_dashboards'],
+  walkaround: ['view_walkarounds', 'manage_walkarounds', 'view_all_dashboards'],
+  checklist_submission: ['view_checklists', 'submit_checklists', 'manage_checklists', 'view_all_dashboards'],
+};
+
+function canReadEvidenceEntity(req, entityType, entityId) {
+  const perms = EVIDENCE_READ_PERMS[entityType];
+  if (!perms) return { code: 400, error: 'نوع شاهد نامعتبر است' };
+  if (!perms.some(p => hasPerm(req, p))) return { code: 403, error: 'دسترسی مشاهده شواهد این بخش را ندارید' };
+  return evidenceGuard(req, entityType, entityId);
+}
+
+// فهرست شواهد یک موجودیت (مقید به دامنه نقش و بیمارستان)
 router.get('/evidence/:entityType/:entityId', authRequired, hospitalScope, (req, res) => {
   try {
-    if (!EVIDENCE_ENTITIES[req.params.entityType]) return res.status(400).json({ error: 'نوع شاهد نامعتبر است' });
+    const bad = canReadEvidenceEntity(req, req.params.entityType, req.params.entityId);
+    if (bad) return res.status(bad.code).json({ error: bad.error });
     const rows = query(`SELECT e.id, e.file_name, e.file_size_bytes, e.title, e.created_at, u.full_name AS uploaded_by_name
       FROM evidence_files e LEFT JOIN users u ON e.uploaded_by = u.id
       WHERE e.hospital_id = ? AND e.entity_type = ? AND e.entity_id = ?
@@ -161,13 +184,14 @@ router.post('/evidence/:entityType/:entityId', authRequired, hospitalScope, uplo
     if (!req.file) return res.status(400).json({ error: 'فایلی ارسال نشده' });
 
     const saved = await storeUploadedFile(req.file);
+    const cleanName = originalName(req.file);
     const id = uuid();
     query(`INSERT INTO evidence_files (id, hospital_id, entity_type, entity_id, file_path, file_name, file_size_bytes, title, uploaded_by)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [id, req.hospitalId, req.params.entityType, req.params.entityId, saved.filename,
-       originalName(req.file), saved.size, (req.body.title || '').trim() || null, req.user.id]);
+       cleanName, saved.size, (req.body.title || '').trim() || null, req.user.id]);
     await logAction({ hospitalId: req.hospitalId, userId: (req.previewAdmin && req.previewAdmin.id) || req.user.id, action: 'file_uploaded', targetTable: 'evidence_files', targetId: id, ipAddress: req.ip });
-    res.json({ file: { id, file_name: originalName(req.file), file_size_bytes: saved.size } });
+    res.json({ file: { id, file_name: cleanName, file_size_bytes: saved.size } });
   } catch (err) {
     if (err.isUploadValidation) return res.status(400).json({ error: err.message });
     console.error('[Evidence Upload]', err);
@@ -175,11 +199,13 @@ router.post('/evidence/:entityType/:entityId', authRequired, hospitalScope, uplo
   }
 });
 
-// دانلود — فیلتر hospital_id تضمین می‌کند فایل بیمارستان دیگر حتی با دانستن id قابل دریافت نیست
+// دانلود — فیلتر hospital_id و دامنه دسترسی نقش
 router.get('/evidence/file/:id/download', authRequired, hospitalScope, (req, res) => {
   try {
-    const row = query('SELECT file_path, file_name FROM evidence_files WHERE id = ? AND hospital_id = ?', [req.params.id, req.hospitalId]).rows[0];
+    const row = query('SELECT file_path, file_name, entity_type, entity_id FROM evidence_files WHERE id = ? AND hospital_id = ?', [req.params.id, req.hospitalId]).rows[0];
     if (!row) return res.status(404).json({ error: 'فایلی یافت نشد' });
+    const bad = canReadEvidenceEntity(req, row.entity_type, row.entity_id);
+    if (bad) return res.status(bad.code).json({ error: bad.error });
     sendStoredFile(res, row.file_path, row.file_name);
   } catch (err) { console.error('[Evidence]', err); res.status(500).json({ error: 'خطای سرور' }); }
 });

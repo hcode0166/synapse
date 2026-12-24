@@ -5,6 +5,7 @@
 const express = require('express');
 const router = express.Router();
 const common = require('../common');
+const { codesForCanonical } = require('../../config/role-registry');
 const {
   query, db, authRequired, requirePermission, requireAnyPermission,
   hospitalScope, requireFeature, scopeFor, axisCodeOf, measureAllowed,
@@ -243,10 +244,13 @@ router.put('/org-divisions/:code', authRequired, hospitalScope, (req, res) => {
 // لاگین‌کرده در دسترس است، دقیقاً هم‌سطح GET /org-divisions (بدون نیاز به مجوز خاص)
 router.get('/org-chart/admins', authRequired, hospitalScope, (req, res) => {
   try {
+    // هر دو شکل کد مدیر داخلی (اصلی و مستعار) از رجیستری واحد نقش‌ها،
+    // وگرنه کاربر با کد مستعار در ردیف اول نمودار سازمانی دیده نمی‌شد.
+    const adminCodes = codesForCanonical('admin');
     const rows = query(
       `SELECT u.id, u.full_name FROM users u JOIN roles r ON r.id = u.role_id
-       WHERE u.hospital_id = ? AND u.is_active = 1 AND r.code = 'admin' ORDER BY u.full_name`,
-      [req.hospitalId]).rows;
+       WHERE u.hospital_id = ? AND u.is_active = 1 AND r.code IN (${adminCodes.map(() => '?').join(',')}) ORDER BY u.full_name`,
+      [req.hospitalId, ...adminCodes]).rows;
     res.json({ admins: rows });
   } catch (err) { console.error('[OrgChart]', err); res.status(500).json({ error: 'خطای سرور' }); }
 });

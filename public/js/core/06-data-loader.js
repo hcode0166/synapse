@@ -292,14 +292,14 @@ function myAxes(){
 }
 function canEdit(axCode){
   const perms=S.user.permissions||[];
-  if(!perms.includes('edit_measure_status')&&!perms.includes('view_all_dashboards')&&S.user.role_code!=='admin') return false;
+  if(!perms.includes('edit_measure_status')&&!perms.includes('view_all_dashboards')&&canonicalRoleCode(S.user.role_code)!=='admin') return false;
   const scope = roleScope();
   return scope==='*'||scope.includes(axCode);
 }
 // ویرایش در سطح سنجه: grant موردی حق ویرایش می‌دهد، deny موردی آن را می‌گیرد.
 function canEditMeasure(m, axCode){
   const perms=S.user.permissions||[];
-  if(!perms.includes('edit_measure_status')&&!perms.includes('view_all_dashboards')&&S.user.role_code!=='admin') return false;
+  if(!perms.includes('edit_measure_status')&&!perms.includes('view_all_dashboards')&&canonicalRoleCode(S.user.role_code)!=='admin') return false;
   if(S.ovGrants && S.ovGrants.has(m.id)) return true;
   if(S.ovDenies && S.ovDenies.has(m.id)) return false;
   return canEdit(axCode);

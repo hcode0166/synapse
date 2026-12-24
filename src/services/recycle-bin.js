@@ -110,10 +110,17 @@ function init(db) {
   }
 }
 
-// «چه کسی این حذف را انجام داد» — از میان‌افزار درخواست پر می‌شود
+const { AsyncLocalStorage } = require('async_hooks');
+const _actorAls = new AsyncLocalStorage();
 let _actor = { userId: null, hospitalId: null };
 function setActor(userId, hospitalId) { _actor = { userId: userId || null, hospitalId: hospitalId || null }; }
 function clearActor() { _actor = { userId: null, hospitalId: null }; }
+function runWithActor(userId, hospitalId, fn) {
+  return _actorAls.run({ userId: userId || null, hospitalId: hospitalId || null }, fn);
+}
+function currentActor() {
+  return _actorAls.getStore() || _actor;
+}
 
 // عنوان خوانا برای نمایش در سطل — اولین ستون متنیِ معنادار
 function labelOf(row) {
@@ -140,13 +147,14 @@ function archiveBeforeDelete(sql, params) {
     const rows = _db.prepare(`SELECT * FROM ${table} ${where}`).all(...(params || []));
     if (!rows.length) return;
 
+    const act = currentActor();
     const ins = _db.prepare(`INSERT INTO deleted_records
       (id, hospital_id, table_name, record_id, label, snapshot, deleted_by)
       VALUES (?,?,?,?,?,?,?)`);
     for (const r of rows) {
-      ins.run(crypto.randomUUID(), r.hospital_id || _actor.hospitalId || null,
+      ins.run(crypto.randomUUID(), r.hospital_id || act.hospitalId || null,
         table, r.id != null ? String(r.id) : null, labelOf(r),
-        JSON.stringify(r), _actor.userId);
+        JSON.stringify(r), act.userId);
     }
   } catch (e) {
     console.error('[RecycleBin] archive failed:', e.message, '| sql:', String(sql).slice(0, 120));
@@ -243,6 +251,6 @@ function restoreCascade(archiveId, byUserId) {
 }
 
 module.exports = {
-  init, setActor, clearActor, archiveBeforeDelete,
+  init, setActor, clearActor, runWithActor, currentActor, archiveBeforeDelete,
   list, counts, restore, restoreCascade, TABLE_FA, SKIP_TABLES
 };

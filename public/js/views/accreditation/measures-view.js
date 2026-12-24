@@ -395,7 +395,7 @@ async function loadEvidence(type, id){
   try{
     const {files}=await API.evidenceFiles(type,id);
     box.innerHTML = files.length ? files.map(f=>`<div class="evfile">
-        <a href="${API.evidenceDownloadUrl(f.id)}" target="_blank">⇩ ${esc(f.file_name||'فایل')}</a>
+        <a href="${API.evidenceDownloadUrl(f.id)}" target="_blank" rel="noopener noreferrer">⇩ ${esc(f.file_name||'فایل')}</a>
         ${f.title?`<span class="evft">${esc(f.title)}</span>`:''}
         <span class="evfm">${fa(Math.max(1,Math.round((f.file_size_bytes||0)/1024)))} کیلوبایت · ${esc(f.uploaded_by_name||'')}</span>
         <button class="tgl" onclick="deleteEvidence('${type}','${id}','${f.id}')" title="حذف فایل" aria-label="حذف فایل">✕</button>

@@ -335,7 +335,7 @@ function drawLibList(){
           <td style="white-space:nowrap"><span class="bdg b2">${LIB_CAT_ICON[it.category]||'▤'} ${LIB_CAT_FA[it.category]||esc(it.category)}</span></td>
           <td style="color:var(--th)">${esc(it.title)}${exBdg(it)}
             <span class="tsub">${esc((it.description||'').slice(0,80))||'بدون توضیح'}</span></td>
-          <td style="white-space:nowrap">${it.file_path?`<a href="/synapse/api/library/${it.id}/file" target="_blank" style="color:var(--gdl)">⤓ ${esc(it.file_name||'دریافت')}</a>`:'—'}</td>
+          <td style="white-space:nowrap">${it.file_path?`<a href="/synapse/api/library/${it.id}/file" target="_blank" rel="noopener noreferrer" style="color:var(--gdl)">⤓ ${esc(it.file_name||'دریافت')}</a>`:'—'}</td>
           <td style="white-space:nowrap">${drowBtn(did)}</td></tr>
           ${drowRow(did, 4, [
             exBanner(it,'inrow'),
@@ -386,7 +386,7 @@ function drawLibForm(){
       </div>
       <div class="docsec"><div class="docsl">فایل (JPG/PNG/WEBP/PDF — حداکثر ۵ مگابایت)</div>
         <div class="docsv">
-          ${cur&&cur.file_path?`<div style="margin-bottom:6px"><a href="/synapse/api/library/${cur.id}/file" target="_blank" style="color:var(--gdl)">⤓ ${esc(cur.file_name||'فایل فعلی')}</a></div>`:''}
+          ${cur&&cur.file_path?`<div style="margin-bottom:6px"><a href="/synapse/api/library/${cur.id}/file" target="_blank" rel="noopener noreferrer" style="color:var(--gdl)">⤓ ${esc(cur.file_name||'فایل فعلی')}</a></div>`:''}
           <input type="file" id="lf_file" accept=".jpg,.jpeg,.png,.webp,.pdf">
           <div class="sub" style="margin-top:4px">${LIB.editId?'انتخاب فایل جدید، فایل قبلی را جایگزین می‌کند':'فایل پس از ذخیره مورد بارگذاری می‌شود'}</div>
         </div></div>

@@ -269,7 +269,7 @@ function renderProfile(){
   $('ptitle').textContent='پروفایل من';
   const u=S.user||{};
   const initial=(u.full_name||'؟').replace(/^(دکتر|خانم|آقای|مهندس)\s+/,'').charAt(0);
-  const avatarHtml=u.avatar_file?`<img src="/synapse/api/profile/avatar/${encodeURIComponent(u.avatar_file)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`:esc(initial);
+  const avatarHtml=u.avatar_file?`<img src="/synapse/api/profile/avatar/${encodeURIComponent(u.avatar_file)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`:esc(initial);
   $('content').innerHTML=`
   <div class="panel g">
     <div class="phd"><div class="abadge" style="overflow:hidden;padding:0">${avatarHtml}</div><div><h3>${esc(u.full_name||'')}</h3>

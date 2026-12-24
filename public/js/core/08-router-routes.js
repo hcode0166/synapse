@@ -187,7 +187,7 @@ function renderApp(){
       <div id="content"></div>
     </main>
   </div>
-  ${S.user.role_code==='admin'?`
+  ${canonicalRoleCode(S.user.role_code)==='admin'?`
   <button type="button" id="adminGearBtn" class="admin-gear" title="تنظیمات سریع مدیر داخلی" onclick="toggleAdminGear(event)">⚙</button>
   <div id="adminGearPanel" class="admin-gear-panel g hide"></div>`:''}`;
   try {

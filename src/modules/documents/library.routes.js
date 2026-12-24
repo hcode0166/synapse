@@ -91,6 +91,15 @@ const LIB_CATEGORIES = ['regulation', 'pamphlet', 'issued_form', 'booklet', 'tra
 // نگهداری فایل آپلودشده با همان الگوی شواهد فعالیت/پیوست سند (فشرده‌سازی تصویر، PDF خام)
 async function storeUploadedFile(file) {
   const isImage = file.mimetype.startsWith('image/');
+  if (!isImage) {
+    const hdr = file.buffer && file.buffer.length >= 5 ? file.buffer.subarray(0, 5).toString('ascii') : '';
+    if (hdr !== '%PDF-') {
+      const err = new Error('محتوای فایل یک سند PDF معتبر نیست');
+      err.status = 400;
+      err.isUploadValidation = true;
+      throw err;
+    }
+  }
   const filename = `${uuid()}.${isImage ? 'webp' : 'pdf'}`;
   const filePath = path.join(config.upload.dir, filename);
   if (isImage) await compressImage(file.buffer, filePath);

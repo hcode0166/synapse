@@ -5,6 +5,7 @@
 const express = require('express');
 const router = express.Router();
 const common = require('../common');
+const { canonicalRole } = require('../../config/role-registry');
 // سینکِ NIST از JSON — هر ویرایشِ نقش سفارشی باید فوراً در role_permissions هم بنشیند،
 // وگرنه مسیرِ NIST (my-permissions/authorize) تا بوتِ بعدی نسخه‌ی کهنه را نشان می‌دهد.
 const { syncRoleFromJson } = require('../../services/rbac-sync');
@@ -232,8 +233,13 @@ router.get('/search', authRequired, hospitalScope, (req, res) => {
       const params = src.hasHosp ? [req.hospitalId] : [];
       const tokenClauses = searchTerms.map((tk) => {
         const lk = '%' + tk + '%';
-        src.cols.forEach(() => params.push(lk));
-        return '(' + src.cols.map(c => `${c} LIKE ?`).join(' OR ') + ')';
+        const parts = [];
+        for (const c of src.cols) {
+          params.push(lk);
+          params.push(lk);
+          parts.push(`${c} LIKE ? OR REPLACE(REPLACE(${c}, char(8204), ''), ' ', '') LIKE ?`);
+        }
+        return '(' + parts.join(' OR ') + ')';
       });
       const sql = `${src.select} WHERE ${src.baseWhere} AND ${tokenClauses.join(' AND ')} ${src.orderLimit}`;
       const rows = query(sql, params).rows;
@@ -383,7 +389,7 @@ router.put('/roles/:id', authRequired, requirePermission('manage_roles'), hospit
 // فقط توسط کاربری مجاز است که خودش صاحب مجوز manage_roles باشد؛ صرف داشتن manage_users کافی نیست
 function canAssignRole(actor, roleRow) {
   if (!roleRow) return false;
-  if (roleRow.code === 'admin') return actor.permissions.includes('manage_roles');
+  if (canonicalRole(roleRow.code) === 'admin') return actor.permissions.includes('manage_roles');
   const rolePerms = typeof roleRow.permissions === 'string' ? JSON.parse(roleRow.permissions) : (roleRow.permissions || []);
   if (rolePerms.includes('manage_roles')) return actor.permissions.includes('manage_roles');
   return true;

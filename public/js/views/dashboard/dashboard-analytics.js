@@ -290,8 +290,8 @@ function renderAccHub(){
               <div class="acc-committee-hero-icon">🏛️</div>
               <div>
                 <div class="acc-committee-hero-t">کمیته‌های تخصصی و راهبردی بیمارستان</div>
-                <div class="acc-committee-hero-d">
-                  ۱۴ کمیته مصوب وزارت بهداشت · جلسات ماهانه و فصلی، دستور جلسات و مصوبات در حال اجرا
+                <div class="acc-committee-hero-d" id="accCommitteeHeroCount">
+                  کمیته‌های مصوب · جلسات ماهانه و فصلی، دستور جلسات و مصوبات در حال اجرا
                 </div>
               </div>
             </div>
@@ -332,6 +332,15 @@ function renderAccHub(){
       const list = res.reports || res.errors || (Array.isArray(res) ? res : []);
       const b = $('accErrorBadgeCount');
       if (b && list.length) b.textContent = `${fa(list.length)} مورد ثبت‌شده`;
+    }).catch(() => {});
+  }
+
+  // شمار واقعی کمیته‌ها از همان منبع صفحه کمیته‌ها (عدد ثابت قبلی با صفحه ناسازگار بود)
+  if (typeof API !== 'undefined' && API.committees) {
+    API.committees().then(res => {
+      const list = (res && res.committees) || [];
+      const el = $('accCommitteeHeroCount');
+      if (el && list.length) el.textContent = `${fa(list.length)} کمیته مصوب · جلسات ماهانه و فصلی، دستور جلسات و مصوبات در حال اجرا`;
     }).catch(() => {});
   }
 

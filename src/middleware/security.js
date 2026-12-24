@@ -39,16 +39,11 @@ function setupSecurity(app) {
         upgradeInsecureRequests: (config.isProduction && (process.env.RAILWAY_ENVIRONMENT || process.env.FORCE_HTTPS === '1')) ? [] : null,
       },
     },
+    hsts: config.isProduction ? undefined : false,
     crossOriginEmbedderPolicy: false,
   }));
 
-  // محدودکننده‌ی عمومی.
-  //
-  // چرا کلیدش کاربر است نه IP: کارکنان یک بیمارستان همه از پشت یک IP عمومی (NAT)
-  // بیرون می‌آیند. با کلید IP، سقف بین همه‌ی کاربران آن مرکز مشترک می‌شد و چند نفر
-  // که هم‌زمان کار می‌کردند ظرف چند دقیقه کل بیمارستان را برای ۱۵ دقیقه قفل می‌کردند
-  // (یک بازدید کوتاه به‌تنهایی ~۲۴ درخواست مصرف می‌کند). حالا هر کاربرِ واردشده سقف
-  // خودش را دارد و فقط ترافیک بدون‌ورود روی IP جمع می‌شود.
+  const jwt = require('jsonwebtoken');
   const limiterOpts = {
     windowMs: config.rateLimit.windowMs,
     max: config.rateLimit.max,
@@ -57,28 +52,29 @@ function setupSecurity(app) {
     legacyHeaders: false,
   };
 
-  // کاربر واردشده: سطل بر اساس خودِ توکن جلسه.
-  // اعتبارسنجی امضا اینجا لازم نیست — کوکی جعلی فقط سطل خودش را می‌سوزاند و
-  // چند قدم بعد در میان‌افزار احراز هویت رد می‌شود.
+  // فقط کوکی دارای امضای معتبر JWT وارد سطل کاربر می‌شود تا کوکی جعلی تصادفی نتواند سطل IP را دور بزند.
   const perUserLimiter = rateLimit({
     ...limiterOpts,
-    keyGenerator: req => 'u:' + req.cookies[config.jwt.cookieName].slice(-32),
+    keyGenerator: req => 'u:' + (req._verifiedRateUid || 'anon'),
   });
 
-  // بدون ورود: سطل بر اساس IP، با کلیدساز پیش‌فرض خودِ کتابخانه تا نرمال‌سازی IPv6
-  // درست انجام شود (ساختن دستی کلید از req.ip راه دور زدن با زیرشبکه‌ی IPv6 باز می‌کند).
   const perIpLimiter = rateLimit(limiterOpts);
 
   app.use('/api/', (req, res, next) => {
-    const token = req.cookies && req.cookies[config.jwt.cookieName];
-    return token ? perUserLimiter(req, res, next) : perIpLimiter(req, res, next);
+    const token = (req.cookies && req.cookies[config.jwt.cookieName]) ||
+      (req.headers.authorization && req.headers.authorization.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
+    if (token) {
+      try {
+        const p = jwt.verify(token, config.jwt.secret);
+        if (p && p.id) {
+          req._verifiedRateUid = String(p.id);
+          return perUserLimiter(req, res, next);
+        }
+      } catch (e) { /* invalid token falls back to perIpLimiter */ }
+    }
+    return perIpLimiter(req, res, next);
   });
 
-  // محدودکننده‌ی ورودِ رمزدار — روی IP می‌ماند، چون هنوز کاربری وجود ندارد که کلید شود.
-  //
-  // skipSuccessfulRequests حیاتی است: هدف این سقف جلوگیری از حدس‌زدن رمز است، نه
-  // محدودکردن تعداد ورودهای موفق. بدون آن، در بیمارستانی که همه پشت یک IP هستند
-  // نفر ششمی که در ۱۵ دقیقه وارد می‌شد پشت در می‌ماند.
   const loginLimiter = rateLimit({
     windowMs: config.rateLimit.windowMs,
     max: config.rateLimit.loginMax,
@@ -90,16 +86,6 @@ function setupSecurity(app) {
   app.use('/api/auth/login', loginLimiter);
   app.use('/api/auth/super-login', loginLimiter);
 
-  // سطلِ مستقلِ ورودِ بدونِ‌رمز: کاشی سمت (/api/entry/role-login) و dev-login.
-  //
-  // چرا جدا شد: قبلاً همین سطلِ رمزدار (سقف ۵) روی role-login هم بسته بود. نقشه‌ی
-  // خرابی: پنج تلاش ناموفقِ *کلاسیک* روی یک IP، کلِ ورودِ کاشی‌ای همان مرکز را ۱۵ دقیقه
-  // ۴۲۹ می‌کرد — و نقشه‌ی برعکسش هم؛ درحالی‌که این دو مسیر تهدید یکسانی ندارند. کاشی سمت
-  // مسیرِ روزمره‌ی ورودِ کارکنان است و با پیش‌فرضِ نصب حتی رمز نمی‌گیرد؛ ضمناً خودِ
-  // /api/entry/role-login هنگام روشن بودن require_password قفلِ حساب (۵ تلاش ⇒ ۱۵ دقیقه)
-  // را اعمال می‌کند (src/routes/entry.js). پس سقف اینجا فقط برای مهار شمارش/اسکن است و
-  // باید سخاوتمندانه بماند تا درِ اصلیِ ورودِ کارکنان را نبندد. skipSuccessfulRequests
-  // اینجا هم لازم است تا ورودهای واقعی و موفق، سهمیه‌ی IP را مصرف نکنند.
   const tileLoginLimiter = rateLimit({
     windowMs: config.rateLimit.windowMs,
     max: config.rateLimit.tileLoginMax,
@@ -111,18 +97,6 @@ function setupSecurity(app) {
   app.use('/api/entry/role-login', tileLoginLimiter);
   app.use('/api/auth/dev-login', tileLoginLimiter);
 
-  // درگاه فرم‌های عمومی (بدون ورود) — سخت‌گیرانه‌تر از حد عمومی، چون «ارسال» است.
-  //
-  // فقط روی نوشتن اعمال می‌شود، نه خواندن. کامنت قبلی می‌گفت «چون فقط نوشتن است»،
-  // ولی محدودکننده روی کلِ /api/public/ بسته بود و زیر همان مسیر چند GET هست که
-  // صرفاً صفحه را می‌سازند — مهم‌ترینشان GET /api/public/hospital/:id که نام و لوگوی
-  // مرکز را می‌گیرد. یعنی با ~۲۰ بار *باز کردن* فرم نظرسنجی از یک شبکه، سقف تمام
-  // می‌شد و از آن به بعد فرم خودش را پنهان می‌کرد و پیغام خطا می‌داد — بدون آنکه حتی
-  // یک نظرسنجی ارسال شده باشد. گزارش کاربر دقیقاً همین بود: «حدود بیست مورد تست
-  // کردم، کار نکرد».
-  //
-  // در بیمارستان واقعی همه‌ی مراجعان پشت یک IP عمومی‌اند، پس این سقف روی خواندن
-  // یعنی بیمار بیست‌ویکمِ آن روز اصلاً نمی‌تواند فرم را باز کند.
   const publicFormLimiter = rateLimit({
     windowMs: config.rateLimit.windowMs,
     max: config.rateLimit.publicFormMax,
@@ -131,18 +105,10 @@ function setupSecurity(app) {
     legacyHeaders: false,
   });
   app.use('/api/public/', (req, res, next) => {
-    // خواندن‌ها زیر سقف عمومی می‌مانند (که خودش IP-محور و سخاوتمند است)
     if (req.method === 'GET' || req.method === 'HEAD') return next();
     return publicFormLimiter(req, res, next);
   });
 
-  // چک Origin/Referer برای درخواست‌های تغییردهنده (B-1).
-  //
-  // چرا این‌جا و چرا ملایم: SameSite=Lax روی کوکی نشست، دفاع اصلی CSRF است و
-  // نباید با بلاک تهاجمی بشکند (کلاینت‌های موبایل/curl معمولاً Origin نمی‌فرستند،
-  // ناوبری same-origin هم گاهی Referer ندارد). پس: اگر هیچ‌کدام نیست → عبور.
-  // اگر هست و host آن با میزبان فعلی/مجاز نمی‌خواند → 403. این جلوی فرم مخرب
-  // کراس‌سایت را می‌گیرد بدون اینکه SameSite یا اپ موبایل بشکند.
   const allowedExtra = String(process.env.CSRF_TRUSTED_ORIGINS || '')
     .split(',').map(s => s.trim()).filter(Boolean);
   app.use('/api/', (req, res, next) => {
@@ -156,7 +122,9 @@ function setupSecurity(app) {
       try { wantHost = new URL(want).host.toLowerCase(); } catch (e) { return res.status(403).json({ error: 'مبدأ درخواست نامعتبر است' }); }
       const hostNow = String(req.headers.host || '').toLowerCase();
       const baseHost = (() => { try { return new URL(config.baseUrl).host.toLowerCase(); } catch (e) { return null; } })();
-      const ok = [hostNow, baseHost, 'localhost:3000', '127.0.0.1:3000']
+      const devHosts = config.isProduction ? [] : ['localhost:3000', '127.0.0.1:3000'];
+      const ok = [hostNow, baseHost]
+        .concat(devHosts)
         .concat(allowedExtra.map(s => s.toLowerCase()))
         .filter(Boolean)
         .some(h => wantHost === h);

@@ -132,5 +132,21 @@ function jalaliMonthRange(jy, jm) {
   };
 }
 
-module.exports = { jalaliYearRange, jalaliMonthRange, safeYear, toJalali, toGregorian, todayJalali, JMONTHS,
+// اعتبارسنجی و نرمال‌سازی تاریخ شمسی متنی فرم‌ها: ارقام فارسی/عربی و جداکننده‌های
+// / - . پذیرفته می‌شود؛ خروجی نرمال YYYY/MM/DD با ارقام لاتین است، یا null اگر نامعتبر.
+function parseJalaliDateStr(v) {
+  if (typeof v !== 'string') return null;
+  const norm = v.trim()
+    .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const m = /^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})$/.exec(norm);
+  if (!m) return null;
+  const jy = +m[1], jm = +m[2], jd = +m[3];
+  if (jy < 1200 || jy > 1600 || jm < 1 || jm > 12 || jd < 1) return null;
+  const dim = jm <= 6 ? 31 : jm <= 11 ? 30 : (jalCal(jy).leap === 0 ? 30 : 29);
+  if (jd > dim) return null;
+  return `${jy}/${pad(jm)}/${pad(jd)}`;
+}
+
+module.exports = { parseJalaliDateStr, jalaliYearRange, jalaliMonthRange, safeYear, toJalali, toGregorian, todayJalali, JMONTHS,
   TEHRAN_OFFSET_MS, tehranNow, tehranTodayStr };

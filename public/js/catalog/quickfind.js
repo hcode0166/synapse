@@ -19,12 +19,10 @@
 
   function qfSearch(q) {
     if (!q || q.length < 2) return { mod: [], sop: [], measure: [] };
-    q = q.toLowerCase();
     var out = { mod: [], sop: [], measure: [] };
     for (var i = 0; i < QF.items.length; i++) {
       var it = QF.items[i];
-      var hay = (it.x || (it.t + ' ' + it.s)).toLowerCase();
-      if (hay.indexOf(q) === -1) continue;
+      if (!U.matchQ(it.x || (it.t + ' ' + it.s), q)) continue;
       var g = it.type === 'mod' ? out.mod : (it.type === 'sop' ? out.sop : out.measure);
       if (g.length < (it.type === 'measure' ? 8 : 6)) g.push(it);
     }

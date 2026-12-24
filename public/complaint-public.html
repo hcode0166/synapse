@@ -30,10 +30,10 @@
         <option value="suggestion">پیشنهاد</option>
         <option value="compliment">تقدیر و تشکر</option>
       </select>
-      <label class="req">متن</label>
-      <textarea name="content" required placeholder="موضوع، بخش مربوطه و شرح کامل"></textarea>
-      <label>اطلاعات تماس (اختیاری — برای پیگیری)</label>
-      <input name="submitter_contact" maxlength="160" placeholder="شماره تماس یا رایانامه">
+      <label class="req" for="c_content">متن</label>
+      <textarea name="content" id="c_content" required placeholder="موضوع، بخش مربوطه و شرح کامل"></textarea>
+      <label for="c_contact">اطلاعات تماس (اختیاری — برای پیگیری)</label>
+      <input name="submitter_contact" id="c_contact" maxlength="160" placeholder="شماره تماس یا رایانامه">
       <button type="submit" id="sb">ثبت</button>
     </form>
     <div class="msg" id="msg"></div>
@@ -50,7 +50,7 @@
   function showHtml(cls, html){ msg.className = 'msg ' + cls; msg.innerHTML = html; }
   if (!hospital) show('err', 'شناسه بیمارستان در نشانی صفحه وجود ندارد. لطفاً از لینک/کد QR رسمی بیمارستان استفاده کنید.');
   else {
-    var backHref = '/?hospital=' + encodeURIComponent(hospital);
+    var backHref = '/public/services/' + encodeURIComponent(hospital);
     document.getElementById('back').href = backHref;
     document.getElementById('closeTop').href = backHref;
   }
@@ -71,7 +71,7 @@
         if (!res.ok) { show('err', res.d.error || 'خطا در ثبت'); btn.disabled = false; return; }
         e.target.style.display = 'none';
         showHtml('ok', 'مورد شما ثبت شد. سپاسگزاریم.' +
-          '<br><a class="backbtn" href="' + (hospital ? '/?hospital=' + encodeURIComponent(hospital) : '/') + '">بازگشت به خدمات ›</a>');
+          '<br><a class="backbtn" href="' + (hospital ? '/public/services/' + encodeURIComponent(hospital) : '/') + '">بازگشت به خدمات ›</a>');
       })
       .catch(function(){ show('err', 'ارتباط با سرور برقرار نشد'); btn.disabled = false; });
   });
